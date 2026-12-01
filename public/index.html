@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home Buyer AI | Will Gagnon, Red 1 Realty</title>
+<meta name="description" content="Free first-time home buyer readiness check for Central Ohio. Get your readiness score and a personal next-steps plan from Will Gagnon, Red 1 Realty.">
+<meta name="theme-color" content="#BB0000">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon-64.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<style>
+:root{--red:#BB0000;--red-d:#8f0000;--ink:#111;--muted:#5d5d5d;--line:#e4e4e4;--bg:#f6f6f6;--ok:#1d7a3a;--warn:#b26a00}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased}
+header{background:#000;color:#fff;padding:14px 18px;padding-top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px}
+header img{width:40px;height:40px;border-radius:50%;background:#fff;padding:2px}
+header .t{font-weight:800;font-size:17px;letter-spacing:.2px}
+header .s{font-size:12px;color:#ccc}
+header .sp{flex:1}
+#installBtn{display:none;background:var(--red);color:#fff;border:0;border-radius:8px;padding:9px 12px;font-weight:700;font-size:13px;cursor:pointer}
+main{max-width:640px;margin:0 auto;padding:18px 16px 110px}
+.card{background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 6px 24px rgba(0,0,0,.05);padding:24px 20px}
+h1{font-size:28px;line-height:1.15;margin:4px 0 10px}
+h1 span{color:var(--red)}
+h2{font-size:21px;line-height:1.25;margin:0 0 6px}
+p{line-height:1.5}
+.lead{color:var(--muted);font-size:16px;margin:0 0 18px}
+.bul{list-style:none;padding:0;margin:0 0 22px}
+.bul li{padding:8px 0 8px 30px;position:relative;line-height:1.4}
+.bul li:before{content:"";position:absolute;left:4px;top:12px;width:14px;height:14px;border-radius:50%;background:var(--red)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;font-weight:800;font-size:16px;padding:15px 20px;cursor:pointer;min-height:52px}
+.btn-p{background:var(--red);color:#fff;width:100%}
+.btn-p:hover{background:var(--red-d)}
+.btn-p:disabled{background:#d9a3a3;cursor:not-allowed}
+.btn-g{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.fine{font-size:12.5px;color:var(--muted);line-height:1.45}
+.prog{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.bar{flex:1;height:8px;background:#e9e9e9;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);width:0;transition:width .35s}
+.sec{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--red);margin-bottom:6px}
+.help{color:var(--muted);font-size:14.5px;margin:0 0 16px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;background:#fff;font-size:16px;text-align:left;width:100%;color:var(--ink);min-height:52px}
+.opt:hover{border-color:#bbb}
+.opt.on{border-color:var(--red);background:#fff5f5}
+.opt .bx{flex:none;width:22px;height:22px;border:2px solid #bbb;border-radius:50%;display:grid;place-items:center}
+.opt.multi .bx{border-radius:6px}
+.opt.on .bx{border-color:var(--red);background:var(--red)}
+.opt.on .bx:after{content:"";width:8px;height:8px;background:#fff;border-radius:50%}
+.opt.multi.on .bx:after{width:10px;height:6px;background:none;border:solid #fff;border-width:0 0 2.5px 2.5px;border-radius:0;transform:rotate(-45deg) translate(1px,-1px)}
+input[type=text],input[type=email],input[type=tel],textarea{width:100%;font:inherit;font-size:16px;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+input:focus,textarea:focus,.opt:focus-visible,.btn:focus-visible{outline:3px solid rgba(187,0,0,.25);border-color:var(--red)}
+textarea{min-height:110px;resize:vertical}
+.field{margin-bottom:14px}
+.field label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.err{color:var(--red);font-size:13.5px;margin-top:8px;min-height:18px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#333;line-height:1.45;margin-top:4px}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--red);flex:none}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 16px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.nav .in{max-width:640px;margin:0 auto;display:flex;gap:10px}
+.nav .btn-g{flex:0 0 auto;min-width:96px}
+.nav .btn-p{flex:1}
+.score{display:flex;align-items:center;gap:18px;margin:6px 0 18px}
+.ring{--p:0;--c:var(--red);width:118px;height:118px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),#ececec 0)}
+.ring div{width:92px;height:92px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center}
+.ring b{font-size:32px;line-height:1}
+.ring small{display:block;font-size:11px;color:var(--muted)}
+.tier{font-weight:800;font-size:19px}
+.steps{padding:0;margin:0 0 18px;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;padding:12px 12px 12px 48px;position:relative;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;line-height:1.45}
+.steps li:before{content:counter(s);position:absolute;left:12px;top:12px;width:26px;height:26px;border-radius:50%;background:#000;color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center}
+.agent{display:flex;gap:14px;align-items:center;background:#000;color:#fff;border-radius:14px;padding:16px;margin-top:6px}
+.agent a{color:#fff}
+.agent .n{font-weight:800}
+.agent .r{font-size:13px;color:#ccc}
+.cta-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.cta-row a{text-decoration:none}
+.status{font-size:14px;padding:10px 12px;border-radius:10px;margin-bottom:14px}
+.status.ok{background:#eaf6ee;color:var(--ok)}
+.status.bad{background:#fff4e5;color:var(--warn)}
+.hide{display:none!important}
+#iosTip{margin-top:14px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+footer{text-align:center;font-size:12px;color:var(--muted);padding:18px 16px 120px}
+</style>
+</head>
+<body>
+<header>
+  <img src="/icons/mark-256.png" alt="Red 1 Realty">
+  <div><div class="t">Home Buyer AI</div><div class="s">Will Gagnon · Red 1 Realty</div></div>
+  <div class="sp"></div>
+  <button id="installBtn" type="button">Install app</button>
+</header>
+
+<main>
+  <!-- Welcome -->
+  <section id="welcome" class="card">
+    <img src="/img/red1-logo.png" alt="Red 1 Realty" style="display:block;width:100%;max-width:300px;height:auto;margin:0 auto 18px">
+    <div class="sec">Free · About 4 minutes</div>
+    <h1>Are you ready to buy your <span>first home</span>?</h1>
+    <p class="lead">Answer a few quick questions and get your Home Buyer Readiness Score, plus a personal next-steps plan for buying in Central Ohio.</p>
+    <ul class="bul">
+      <li>See how close you are to getting the keys</li>
+      <li>Find out what to fix first, and what you can skip</li>
+      <li>Get a plan from a local agent, not a robot sales pitch</li>
+    </ul>
+    <button class="btn btn-p" id="startBtn" type="button">Start my readiness check</button>
+    <p class="fine" style="margin-top:14px">No credit pull. Your answers go only to Will Gagnon at Red 1 Realty.</p>
+    <div id="installHelp" class="fine hide" style="margin-top:10px"></div>
+  </section>
+
+  <!-- Question -->
+  <section id="quiz" class="card hide" aria-live="polite">
+    <div class="prog"><div class="bar"><i id="barFill"></i></div><span class="fine" id="progTxt"></span></div>
+    <div class="sec" id="qSec"></div>
+    <h2 id="qTitle"></h2>
+    <p class="help" id="qHelp"></p>
+    <div id="qBody"></div>
+    <div class="err" id="qErr" role="alert"></div>
+  </section>
+
+  <!-- Results -->
+  <section id="results" class="card hide">
+    <div id="sendStatus" class="status hide"></div>
+    <div class="sec">Your results</div>
+    <h2 id="rName">Your Home Buyer Readiness Score</h2>
+    <div class="score">
+      <div class="ring" id="ring"><div><span><b id="rScore">0</b><small>out of 100</small></span></div></div>
+      <div><div class="tier" id="rTier"></div><p class="help" id="rTierTxt" style="margin:6px 0 0"></p></div>
+    </div>
+    <h2 style="font-size:18px">Your next steps</h2>
+    <ol class="steps" id="rSteps"></ol>
+    <div class="agent">
+      <img src="/icons/mark-256.png" alt="Red 1 Realty" width="52" height="52" style="border-radius:50%;background:#fff;padding:3px">
+      <div><div class="n">Will Gagnon, REALTOR®</div><div class="r">Red 1 Realty · Condo Living Specialist · Working Smarter For You</div></div>
+    </div>
+    <div class="cta-row">
+      <a class="btn btn-p" href="tel:+16145714697">Call Will</a>
+      <a class="btn btn-g" href="sms:+16145714697">Text Will</a>
+    </div>
+    <a class="btn btn-g" style="width:100%;margin-top:10px;text-decoration:none" href="mailto:willgagnonrealtor@gmail.com?subject=My%20Home%20Buyer%20AI%20results">Email Will</a>
+    <button class="btn btn-g hide" id="retryBtn" type="button" style="width:100%;margin-top:10px">Try sending again</button>
+    <button class="btn btn-g" id="restartBtn" type="button" style="width:100%;margin-top:10px">Start over</button>
+    <p class="fine" style="margin-top:16px">Your score is an educational estimate, not a loan approval. A lender makes the final call on what you qualify for.</p>
+  </section>
+</main>
+
+<nav class="nav hide" id="nav"><div class="in">
+  <button class="btn btn-g" id="backBtn" type="button">Back</button>
+  <button class="btn btn-p" id="nextBtn" type="button">Next</button>
+</div></nav>
+
+<footer>© Red 1 Realty · Will Gagnon, REALTOR® · 614-571-4697<br>Equal Housing Opportunity</footer>
+
+<script>
+(function(){
+"use strict";
+var LEAD_URL = "/api/lead";
+var STORE_KEY = "hba-progress-v2";
+
+var Q = [
+  {sec:"Your goals", id:"firstTime", t:"Will this be your first home purchase?", type:"one", req:true,
+   o:["Yes, my first home","I've owned before, but not in the last 3 years","No, I own a home now"]},
+  {sec:"Your goals", id:"timeline", t:"When would you like to move in?", type:"one", req:true,
+   o:["As soon as possible (0–3 months)","3–6 months","6–12 months","More than a year out","Just exploring"]},
+  {sec:"Your goals", id:"primaryReason", t:"What's the biggest reason you want to buy?", type:"one", req:true,
+   o:["Stop paying rent / build equity","Need more space","Moving closer to work or family","A place that's truly mine","Investment","Something else"]},
+
+  {sec:"Your money", id:"budget", t:"What price range are you thinking about?", h:"A rough guess is fine.", type:"one", req:true,
+   o:["Under $200,000","$200,000 – $275,000","$275,000 – $350,000","$350,000 – $450,000","Over $450,000","Not sure yet"]},
+  {sec:"Your money", id:"preApproval", t:"Have you talked to a lender yet?", type:"one", req:true,
+   o:["Yes, I'm pre-approved","I'm pre-qualified (quick estimate)","I've started an application","Not yet"]},
+  {sec:"Your money", id:"credit", t:"About where is your credit score?", h:"Your best guess. We don't pull credit.", type:"one", req:true,
+   o:["740 or higher","680 – 739","620 – 679","580 – 619","Below 580","I don't know"]},
+  {sec:"Your money", id:"downPayment", t:"How much have you saved for a down payment and closing costs?", type:"one", req:true,
+   o:["$25,000 or more","$10,000 – $25,000","$5,000 – $10,000","Under $5,000","Nothing saved yet"]},
+  {sec:"Your money", id:"income", t:"How would you describe your income?", type:"one", req:true,
+   o:["W-2 job, 2+ years","W-2 job, less than 2 years","Self-employed / 1099","Mix of W-2 and side income","Retired / fixed income","Between jobs"]},
+  {sec:"Your money", id:"debts", t:"About how much do you pay each month toward debts?", h:"Car, student loans, credit cards. Not rent.", type:"one", req:true,
+   o:["Under $300","$300 – $700","$700 – $1,200","Over $1,200"]},
+  {sec:"Your money", id:"assistance", t:"Would you like help finding down payment assistance programs?", h:"Ohio has first-time buyer programs that can help with the down payment.", type:"one", req:true,
+   o:["Yes, tell me what I may qualify for","Maybe","No thanks"]},
+
+  {sec:"Your home", id:"homeType", t:"What kind of home do you picture?", h:"Pick all that interest you.", type:"multi", req:true,
+   o:["Single-family house","Condo","Townhome","Duplex / multi-family","Open to anything"]},
+  {sec:"Your home", id:"bedrooms", t:"How many bedrooms do you need?", type:"one", req:true, o:["1","2","3","4+"]},
+  {sec:"Your home", id:"bathrooms", t:"How many bathrooms?", type:"one", req:true, o:["1","1.5","2","2.5+"]},
+  {sec:"Your home", id:"mustHave", t:"Which of these are must-haves?", h:"Pick any that apply.", type:"multi", req:false,
+   o:["Garage","Yard","Finished basement","Home office","First-floor primary bedroom","Updated kitchen","Low maintenance","Room for pets"]},
+  {sec:"Your home", id:"workFromHome", t:"Do you work from home?", type:"one", req:true, o:["Full-time","A few days a week","No"]},
+
+  {sec:"Location", id:"areas", t:"Which areas are you interested in?", h:"Pick all that apply.", type:"multi", req:true,
+   o:["Dublin","Hilliard","Worthington","Upper Arlington","Westerville","Powell / Lewis Center","Grove City","Gahanna / New Albany","Columbus city","Not sure yet"]},
+  {sec:"Location", id:"communityType", t:"What kind of setting do you prefer?", type:"one", req:true,
+   o:["Walkable / close to downtown","Suburban neighborhood","Quiet, more space","No preference"]},
+  {sec:"Location", id:"notes", t:"Anything else Will should know?", h:"Optional: questions, worries, a commute you need to keep under 20 minutes, anything.", type:"text", req:false},
+
+  {sec:"Get your results", id:"contact", t:"Where should we send your plan?", h:"Your score shows right after this step.", type:"contact", req:true}
+];
+
+var state = {i:0, a:{}};
+try { var saved = JSON.parse(localStorage.getItem(STORE_KEY)||"null"); if(saved && saved.a){ state = saved; } } catch(e){}
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
+
+var $ = function(id){ return document.getElementById(id); };
+var els = {welcome:$("welcome"), quiz:$("quiz"), results:$("results"), nav:$("nav")};
+
+function show(which){
+  ["welcome","quiz","results"].forEach(function(k){ els[k].classList.toggle("hide", k!==which); });
+  els.nav.classList.toggle("hide", which!=="quiz");
+  window.scrollTo(0,0);
+}
+
+function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+
+function render(){
+  var q = Q[state.i];
+  $("barFill").style.width = Math.round((state.i)/Q.length*100)+"%";
+  $("progTxt").textContent = (state.i+1)+" of "+Q.length;
+  $("qSec").textContent = q.sec;
+  $("qTitle").textContent = q.t;
+  $("qHelp").textContent = q.h||"";
+  $("qHelp").classList.toggle("hide", !q.h);
+  $("qErr").textContent = "";
+  var b = $("qBody"); var html = "";
+  if(q.type==="one" || q.type==="multi"){
+    var cur = state.a[q.id];
+    html = '<div class="opts" role="'+(q.type==="one"?"radiogroup":"group")+'">';
+    q.o.forEach(function(o,k){
+      var on = q.type==="one" ? cur===o : (Array.isArray(cur) && cur.indexOf(o)>-1);
+      html += '<button type="button" class="opt'+(q.type==="multi"?" multi":"")+(on?" on":"")+'" data-k="'+k+'" role="'+(q.type==="one"?"radio":"checkbox")+'" aria-checked="'+on+'"><span class="bx"></span><span>'+esc(o)+'</span></button>';
+    });
+    html += "</div>";
+  } else if(q.type==="text"){
+    html = '<textarea id="txt" maxlength="1500" placeholder="Type here...">'+esc(state.a[q.id]||"")+'</textarea>';
+  } else if(q.type==="contact"){
+    var c = state.a.contact||{};
+    html =
+      '<div class="field"><label for="cFirst">First name</label><input id="cFirst" type="text" autocomplete="given-name" value="'+esc(c.first||"")+'"></div>'+
+      '<div class="field"><label for="cLast">Last name</label><input id="cLast" type="text" autocomplete="family-name" value="'+esc(c.last||"")+'"></div>'+
+      '<div class="field"><label for="cEmail">Email</label><input id="cEmail" type="email" autocomplete="email" inputmode="email" value="'+esc(c.email||"")+'"></div>'+
+      '<div class="field"><label for="cPhone">Mobile phone</label><input id="cPhone" type="tel" autocomplete="tel" inputmode="tel" value="'+esc(c.phone||"")+'"></div>'+
+      '<div class="field"><label>Best way to reach you</label><div class="opts" id="cPref">'+
+        ["Text","Call","Email"].map(function(p){var on=c.pref===p;return '<button type="button" class="opt'+(on?" on":"")+'" data-p="'+p+'" role="radio" aria-checked="'+on+'"><span class="bx"></span><span>'+p+'</span></button>';}).join("")+
+      '</div></div>'+
+      '<label class="chk"><input type="checkbox" id="cConsent"'+(c.consent?" checked":"")+'><span>I agree that Will Gagnon / Red 1 Realty may contact me by call, text and email about buying a home, including by automated means. Consent is not required to buy. Message and data rates may apply. Reply STOP to opt out.</span></label>'+
+      '<div class="hp" aria-hidden="true"><label>Company<input id="cCompany" type="text" tabindex="-1" autocomplete="off"></label></div>';
+  }
+  b.innerHTML = html;
+
+  b.querySelectorAll(".opts .opt[data-k]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var o = q.o[+btn.dataset.k];
+      if(q.type==="one"){ state.a[q.id]=o; save(); render(); setTimeout(next, 220); }
+      else {
+        var arr = Array.isArray(state.a[q.id]) ? state.a[q.id].slice() : [];
+        var ix = arr.indexOf(o); if(ix>-1) arr.splice(ix,1); else arr.push(o);
+        state.a[q.id]=arr; save(); render();
+      }
+    });
+  });
+  if(q.type==="text"){ $("txt").addEventListener("input", function(e){ state.a[q.id]=e.target.value; save(); }); }
+  if(q.type==="contact"){
+    var upd = function(){
+      var c = state.a.contact||{};
+      c.first=$("cFirst").value.trim(); c.last=$("cLast").value.trim(); c.email=$("cEmail").value.trim();
+      c.phone=$("cPhone").value.trim(); c.consent=$("cConsent").checked; state.a.contact=c; save();
+    };
+    ["cFirst","cLast","cEmail","cPhone","cConsent"].forEach(function(id){ $(id).addEventListener("input",upd); $(id).addEventListener("change",upd); });
+    $("cPref").querySelectorAll(".opt").forEach(function(btn){ btn.addEventListener("click", function(){ upd(); state.a.contact.pref=btn.dataset.p; save(); render(); }); });
+  }
+  $("backBtn").textContent = state.i===0 ? "Home" : "Back";
+  $("nextBtn").textContent = q.type==="contact" ? "See my score" : "Next";
+}
+
+function valid(){
+  var q = Q[state.i], v = state.a[q.id];
+  if(q.type==="contact"){
+    var c = state.a.contact||{};
+    if(!c.first) return "Please enter your first name.";
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email||"")) return "Please enter a valid email.";
+    if((c.phone||"").replace(/\D/g,"").length<10) return "Please enter a 10-digit mobile number.";
+    return "";
+  }
+  if(!q.req) return "";
+  if(q.type==="multi") return (Array.isArray(v)&&v.length) ? "" : "Pick at least one.";
+  return v ? "" : "Please choose an answer.";
+}
+
+function next(){
+  var e = valid(); if(e){ $("qErr").textContent = e; return; }
+  if(state.i < Q.length-1){ state.i++; save(); render(); window.scrollTo(0,0); }
+  else finish();
+}
+function back(){ if(state.i===0){ show("welcome"); return; } state.i--; save(); render(); }
+
+/* ---------- Readiness score ---------- */
+function pick(map, v, d){ return map.hasOwnProperty(v) ? map[v] : (d||0); }
+function scoreIt(a){
+  var parts = {
+    preApproval: pick({"Yes, I'm pre-approved":25,"I've started an application":17,"I'm pre-qualified (quick estimate)":13,"Not yet":0}, a.preApproval),
+    credit: pick({"740 or higher":22,"680 – 739":19,"620 – 679":14,"580 – 619":8,"Below 580":3,"I don't know":7}, a.credit),
+    downPayment: pick({"$25,000 or more":20,"$10,000 – $25,000":16,"$5,000 – $10,000":11,"Under $5,000":6,"Nothing saved yet":2}, a.downPayment),
+    income: pick({"W-2 job, 2+ years":15,"Mix of W-2 and side income":12,"Retired / fixed income":12,"W-2 job, less than 2 years":10,"Self-employed / 1099":9,"Between jobs":2}, a.income),
+    debts: pick({"Under $300":10,"$300 – $700":8,"$700 – $1,200":5,"Over $1,200":2}, a.debts),
+    timeline: pick({"As soon as possible (0–3 months)":8,"3–6 months":7,"6–12 months":5,"More than a year out":3,"Just exploring":2}, a.timeline)
+  };
+  var total = 0; for(var k in parts) total += parts[k];
+  total = Math.max(0, Math.min(100, Math.round(total)));
+  var tier, txt, color;
+  if(total>=80){ tier="Ready to shop"; color="#1d7a3a"; txt="You're in great shape. The next move is lining up showings and getting your offer strategy ready."; }
+  else if(total>=60){ tier="Almost there"; color="#3c7a1d"; txt="You're close. A couple of moves now will put you in a strong spot to write an offer."; }
+  else if(total>=40){ tier="Getting ready"; color="#b26a00"; txt="You have a solid start. A 3–6 month game plan can get you to the closing table."; }
+  else { tier="Building the foundation"; color="#BB0000"; txt="Everyone starts somewhere. With a clear plan, homeownership may be closer than you think."; }
+  return {score:total, tier:tier, txt:txt, color:color, parts:parts};
+}
+function stepsFor(a){
+  var s = [];
+  if(a.preApproval==="Not yet" || a.preApproval==="I'm pre-qualified (quick estimate)")
+    s.push("<b>Get a full pre-approval.</b> It tells you exactly what you can spend, and sellers take your offer seriously. Will can connect you with trusted local lenders.");
+  if(a.credit==="I don't know") s.push("<b>Check your credit for free.</b> Pull your reports at AnnualCreditReport.com so there are no surprises when a lender looks.");
+  else if(a.credit==="Below 580" || a.credit==="580 – 619") s.push("<b>Boost your credit score.</b> Pay every bill on time and get card balances under 30% of their limits. Even 20–40 points can lower your rate and open more loan options.");
+  if(a.downPayment==="Nothing saved yet" || a.downPayment==="Under $5,000" || a.assistance==="Yes, tell me what I may qualify for")
+    s.push("<b>Look into down payment assistance.</b> The Ohio Housing Finance Agency and some local programs help first-time buyers with down payment and closing costs. Will can walk you through what may fit.");
+  if(a.income==="Self-employed / 1099") s.push("<b>Gather 2 years of tax returns.</b> Lenders usually average self-employed income over two years, so have your returns and a year-to-date profit and loss ready.");
+  if(a.income==="W-2 job, less than 2 years" || a.income==="Between jobs") s.push("<b>Keep your job steady.</b> Lenders like to see stable income. Avoid switching jobs while you're getting ready to buy if you can.");
+  if(a.debts==="Over $1,200" || a.debts==="$700 – $1,200") s.push("<b>Pay down a monthly payment.</b> Lowering your monthly debts raises how much home you qualify for. Hold off on any new car loans or credit cards.");
+  s.push("<b>Know your true monthly cost.</b> Budget for taxes, insurance and any HOA fee, not just the loan payment, so your new home feels comfortable.");
+  if(a.timeline==="As soon as possible (0–3 months)" || a.timeline==="3–6 months")
+    s.push("<b>Set up a custom home search.</b> Will can send new listings that match what you told us the moment they hit the market.");
+  else s.push("<b>Book a free planning call.</b> Will can map out a month-by-month plan so you're ready when the right home comes along.");
+  return s.slice(0,5);
+}
+
+/* ---------- Submit ---------- */
+var lastPayload = null;
+function buildPayload(r){
+  var a = state.a, c = a.contact||{};
+  var j = function(v){ return Array.isArray(v) ? v.join(", ") : (v||""); };
+  return {
+    firstName:c.first||"", lastName:c.last||"", email:c.email||"", phone:c.phone||"",
+    preferredContact:c.pref||"", consent:!!c.consent, company:($("cCompany")||{}).value||"",
+    readinessScore:r.score, readinessTier:r.tier,
+    firstTime:a.firstTime||"", timeline:a.timeline||"", primaryReason:a.primaryReason||"",
+    budget:a.budget||"", preApproval:a.preApproval||"", credit:a.credit||"", downPayment:a.downPayment||"",
+    income:a.income||"", debts:a.debts||"", assistance:a.assistance||"",
+    homeType:j(a.homeType), bedrooms:a.bedrooms||"", bathrooms:a.bathrooms||"", mustHave:j(a.mustHave),
+    workFromHome:a.workFromHome||"", areas:j(a.areas), communityType:a.communityType||"", notes:a.notes||"",
+    submittedAt:new Date().toISOString(), page:location.href
+  };
+}
+// Fallback when the app is hosted without the /api/lead function (e.g. Netlify Drop):
+// send straight to the Google Sheet script, same as the original January app did.
+var SHEETS_URL = "https://script.google.com/macros/s/AKfycbxqxJA0LhKnE9PRRTyGi8HhXDqkGAxXRH3gkipIqLOBMLiVGjXgueyNlCVhtVA25us/exec";
+function sendDirect(p){
+  if(p.company) return Promise.resolve({ok:true});
+  var full = (p.firstName+" "+p.lastName).trim();
+  var hot = p.readinessScore>=70 && /0–3 months|3–6 months/.test(p.timeline);
+  var q = new URLSearchParams(Object.assign({}, p, {
+    consent: p.consent ? "Yes" : "No", timestamp: new Date().toLocaleString(), fullName: full, mobile: p.phone,
+    mustHaveFeatures: p.mustHave, preferredAreas: p.areas, budgetRange: p.budget, preApprovalStatus: p.preApproval,
+    timelineToPurchase: p.timeline, leadTemperature: hot ? "HOT" : "nurture", source: "Home Buyer AI App"
+  }));
+  q.delete("company");
+  return fetch(SHEETS_URL+"?"+q.toString(), {method:"GET", mode:"no-cors"}).then(function(){ return {ok:true}; });
+}
+function send(payload){
+  var st = $("sendStatus");
+  st.className="status"; st.textContent="Sending your results to Will...";
+  $("retryBtn").classList.add("hide");
+  return fetch(LEAD_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)})
+    .then(function(r){
+      if(r.status===404 || r.status===405) return sendDirect(payload); // static-only host: no server relay
+      if(!r.ok) throw new Error("HTTP "+r.status); return r.json();
+    })
+    .then(function(){ st.className="status ok"; st.textContent="Sent! Will has your results and will reach out soon."; try{localStorage.removeItem(STORE_KEY);}catch(e){} })
+    .catch(function(){ st.className="status bad"; st.textContent="We couldn't send your results just now. Check your connection and tap “Try sending again.”"; $("retryBtn").classList.remove("hide"); });
+}
+function finish(){
+  var r = scoreIt(state.a);
+  var c = state.a.contact||{};
+  $("rName").textContent = (c.first ? c.first+", here's" : "Here's")+" your Home Buyer Readiness Score";
+  $("rTier").textContent = r.tier; $("rTier").style.color = r.color;
+  $("rTierTxt").textContent = r.txt;
+  var ring = $("ring"); ring.style.setProperty("--c", r.color);
+  $("rSteps").innerHTML = stepsFor(state.a).map(function(x){return "<li>"+x+"</li>";}).join("");
+  show("results");
+  var n=0, t=setInterval(function(){ n=Math.min(r.score,n+2); $("rScore").textContent=n; ring.style.setProperty("--p",n); if(n>=r.score) clearInterval(t); },16);
+  lastPayload = buildPayload(r);
+  send(lastPayload);
+}
+
+$("startBtn").addEventListener("click", function(){ show("quiz"); render(); });
+$("nextBtn").addEventListener("click", next);
+$("backBtn").addEventListener("click", back);
+$("retryBtn").addEventListener("click", function(){ if(lastPayload) send(lastPayload); });
+$("restartBtn").addEventListener("click", function(){ state={i:0,a:{}}; save(); show("welcome"); });
+if(state.i>0 && state.a && Object.keys(state.a).length){ $("startBtn").textContent="Pick up where I left off"; }
+
+/* ---------- Install (Windows + Android via Chrome/Edge) ---------- */
+var deferred = null;
+window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); deferred=e; $("installBtn").style.display="inline-block"; });
+$("installBtn").addEventListener("click", function(){
+  if(!deferred) return; deferred.prompt();
+  deferred.userChoice.finally(function(){ deferred=null; $("installBtn").style.display="none"; });
+});
+window.addEventListener("appinstalled", function(){ $("installBtn").style.display="none"; });
+var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+if(!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)){
+  var ih=$("installHelp"); ih.textContent="Tip: to keep this on your iPhone, tap Share, then “Add to Home Screen.”"; ih.classList.remove("hide");
+}
+if("serviceWorker" in navigator){ window.addEventListener("load", function(){ navigator.serviceWorker.register("/sw.js").catch(function(){}); }); }
+})();
+</script>
+</body>
+</html>

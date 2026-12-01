@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Home Buyer AI (January version) - Real Estate Questionnaire</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        input[type="range"] { -webkit-appearance: none; appearance: none; background: #e5e7eb; outline: none; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; background: #dc2626; cursor: pointer; border-radius: 50%; }
+        input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; background: #dc2626; cursor: pointer; border-radius: 50%; }
+    </style>
+</head>
+<body>
+    <div style="background:#000;color:#fff;font:600 13px system-ui;padding:8px 12px;text-align:center">January version (for comparison) · <a href="/" style="color:#ff9a9a">Go to the new app</a></div>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        const ChevronLeft = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>);
+        const ChevronRight = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>);
+        const Home = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>);
+        const Heart = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>);
+        const MapPin = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>);
+        const DollarSign = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>);
+        const Send = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>);
+        const Check = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>);
+
+        const RealEstateQuestionnaire = () => {
+            const [currentSection, setCurrentSection] = useState(0);
+            const [currentQuestion, setCurrentQuestion] = useState(0);
+            const [responses, setResponses] = useState({});
+            const [showSummary, setShowSummary] = useState(false);
+            const [isSending, setIsSending] = useState(false);
+            const [submitStatus, setSubmitStatus] = useState('');
+
+            const sections = [
+                { title: "Property Requirements", icon: Home, questions: [
+                    { id: "homeType", question: "What type of home are you looking for?", type: "select", options: ["Single Family Home", "Condo / Townhome", "Multi-Family", "55+ Community"], required: true },
+                    { id: "bedrooms", question: "How many bedrooms do you need?", type: "number", min: 1, max: 10, required: true },
+                    { id: "bathrooms", question: "How many bathrooms do you need?", type: "number", min: 1, max: 10, step: 0.5, required: true },
+                    { id: "squareFootage", question: "Preferred square footage range?", type: "range", min: 500, max: 10000, step: 100, required: false },
+                    { id: "mustHaveFeatures", question: "Must-have features (select all that apply):", type: "checkbox", options: ["Garage", "Yard/Garden", "Basement", "Fireplace", "Updated Kitchen", "Hardwood Floors", "Central AC", "Energy Efficient"], required: false },
+                    { id: "niceToHave", question: "Nice-to-have amenities (select all that apply):", type: "checkbox", options: ["Pool", "Home Office", "Walk-in Closets", "Smart Home Technology", "Outdoor Entertainment Area", "Workshop/Studio", "Guest Suite"], required: false }
+                ]},
+                { title: "Lifestyle Preferences", icon: Heart, questions: [
+                    { id: "primaryReason", question: "What's your primary reason for buying?", type: "radio", options: ["First Home Purchase", "Upsizing", "Downsizing", "Relocation", "Investment Property", "Retirement Home"], required: true },
+                    { id: "workFromHome", question: "Do you work from home?", type: "radio", options: ["Yes, full-time", "Yes, part-time", "No", "Planning to in the future"], required: true },
+                    { id: "pets", question: "Do you have pets or plan to have pets?", type: "textarea", placeholder: "Please describe your pets and any special requirements...", required: false },
+                    { id: "entertaining", question: "How important is space for entertaining guests?", type: "radio", options: ["Very Important", "Somewhat Important", "Not Important"], required: true },
+                    { id: "futurePlans", question: "What are your future plans for this home?", type: "textarea", placeholder: "Family expansion, aging in place, resale timeline, etc...", required: false }
+                ]},
+                { title: "Location Preferences", icon: MapPin, questions: [
+                    { id: "preferredAreas", question: "What neighborhoods or areas interest you?", type: "textarea", placeholder: "List specific neighborhoods, cities, or general areas...", required: true },
+                    { id: "communityType", question: "What type of community do you prefer?", type: "radio", options: ["Urban", "Suburban", "Rural", "Mixed-Use", "Gated Community"], required: true },
+                    { id: "proximityNeeds", question: "What needs to be nearby? (select all that apply)", type: "checkbox", options: ["Work/Office", "Schools", "Shopping Centers", "Restaurants", "Parks/Recreation", "Public Transportation", "Healthcare Facilities", "Highways"], required: false },
+                    { id: "schoolDistrict", question: "How important is school district quality?", type: "radio", options: ["Very Important", "Somewhat Important", "Not Important", "Not Applicable"], required: true },
+                    { id: "environmentalPreferences", question: "Environmental preferences (select all that apply):", type: "checkbox", options: ["Quiet Street", "Walkable Neighborhood", "Tree-Lined Streets", "Near Water", "Mountain Views", "Low Traffic"], required: false }
+                ]},
+                { title: "Financial Capacity", icon: DollarSign, questions: [
+                    { id: "budgetRange", question: "What is your budget range?", type: "budget", required: true },
+                    { id: "preApproval", question: "Have you been pre-approved for a mortgage?", type: "radio", options: ["Yes", "No", "In Progress"], required: true },
+                    { id: "downPayment", question: "What percentage down payment are you planning?", type: "select", options: ["3-5%", "10%", "15%", "20%", "25%+", "Cash Purchase"], required: true },
+                    { id: "timeline", question: "What is your desired timeline for purchase?", type: "select", options: ["Immediately (within 1 month)", "1-3 months", "3-6 months", "6-12 months", "12+ months", "Just browsing"], required: true },
+                    { id: "additionalInfo", question: "Any additional financial considerations or questions?", type: "textarea", placeholder: "Credit concerns, first-time buyer programs, seller financing, etc...", required: false }
+                ]},
+                { title: "Contact Information", icon: Send, questions: [
+                    { id: "fullName", question: "What is your full name?", type: "text", placeholder: "First and Last Name", required: true },
+                    { id: "address", question: "What is your current address?", type: "textarea", placeholder: "Street Address, City, State, ZIP", required: true },
+                    { id: "mobile", question: "What is your mobile phone number?", type: "tel", placeholder: "(555) 123-4567", required: true },
+                    { id: "email", question: "Where would you like me to email your Home Buying Guide?", type: "email", placeholder: "your.email@example.com", required: true }
+                ]}
+            ];
+
+            const totalQuestions = sections.reduce((sum, s) => sum + s.questions.length, 0);
+            const answeredQuestions = Object.keys(responses).length;
+            const progress = (answeredQuestions / totalQuestions) * 100;
+
+            const handleInputChange = (id, value) => setResponses(prev => ({ ...prev, [id]: value }));
+            const handleCheckboxChange = (id, option) => {
+                const current = responses[id] || [];
+                const updated = current.includes(option) ? current.filter(i => i !== option) : [...current, option];
+                setResponses(prev => ({ ...prev, [id]: updated }));
+            };
+
+            const currentQuestionData = sections[currentSection]?.questions[currentQuestion];
+
+            const canProceed = () => {
+                if (!currentQuestionData?.required) return true;
+                const answer = responses[currentQuestionData.id];
+                if (!answer) return false;
+                if (Array.isArray(answer)) return answer.length > 0;
+                if (typeof answer === 'string') return answer.trim().length > 0;
+                return true;
+            };
+
+            const handleSubmit = async () => {
+                setIsSending(true); setSubmitStatus('');
+                try {
+                    // Now points at the new Home Buyer AI Leads sheet
+                    const GOOGLE_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxqxJA0LhKnE9PRRTyGi8HhXDqkGAxXRH3gkipIqLOBMLiVGjXgueyNlCVhtVA25us/exec';
+                    const j = v => Array.isArray(v) ? v.join(', ') : (v || '');
+                    const params = new URLSearchParams({
+                        timestamp: new Date().toLocaleString(), source: 'Home Buyer AI (January version)',
+                        fullName: responses.fullName || '', email: responses.email || '', mobile: responses.mobile || '', phone: responses.mobile || '',
+                        address: responses.address || '', homeType: responses.homeType || '', bedrooms: responses.bedrooms || '', bathrooms: responses.bathrooms || '',
+                        squareFootage: responses.squareFootage || '', mustHaveFeatures: j(responses.mustHaveFeatures), niceToHave: j(responses.niceToHave),
+                        primaryReason: responses.primaryReason || '', workFromHome: responses.workFromHome || '', pets: responses.pets || '',
+                        entertaining: responses.entertaining || '', futurePlans: responses.futurePlans || '', preferredAreas: responses.preferredAreas || '',
+                        communityType: responses.communityType || '', proximityNeeds: j(responses.proximityNeeds), schoolDistrict: responses.schoolDistrict || '',
+                        environmentalPreferences: j(responses.environmentalPreferences), budgetMin: responses.budgetRange?.min || '', budgetMax: responses.budgetRange?.max || '',
+                        preApproval: responses.preApproval || '', downPayment: responses.downPayment || '', timeline: responses.timeline || '', additionalInfo: responses.additionalInfo || ''
+                    });
+                    await fetch(`${GOOGLE_SHEETS_URL}?${params.toString()}`, { method: 'GET', mode: 'no-cors' });
+                    setSubmitStatus('✅ Your responses were submitted!');
+                } catch (error) {
+                    setSubmitStatus('❌ An error occurred. Please try again or contact support.');
+                } finally { setIsSending(false); }
+            };
+
+            const handleNext = () => {
+                if (currentQuestion < sections[currentSection].questions.length - 1) setCurrentQuestion(currentQuestion + 1);
+                else if (currentSection < sections.length - 1) { setCurrentSection(currentSection + 1); setCurrentQuestion(0); }
+                else setShowSummary(true);
+            };
+            const handlePrevious = () => {
+                if (currentQuestion > 0) setCurrentQuestion(currentQuestion - 1);
+                else if (currentSection > 0) { setCurrentSection(currentSection - 1); setCurrentQuestion(sections[currentSection - 1].questions.length - 1); }
+            };
+
+            const inputCls = "w-full p-3 border-2 border-gray-300 rounded-lg focus:border-red-600 focus:outline-none";
+            const renderInput = (q) => {
+                const value = responses[q.id] || '';
+                switch (q.type) {
+                    case 'select':
+                        return (<select value={value} onChange={e => handleInputChange(q.id, e.target.value)} className={inputCls}>
+                            <option value="">Select an option...</option>
+                            {q.options.map(o => <option key={o} value={o}>{o}</option>)}
+                        </select>);
+                    case 'number':
+                        return <input type="number" value={value} onChange={e => handleInputChange(q.id, e.target.value)} min={q.min} max={q.max} step={q.step || 1} className={inputCls} placeholder={`Enter ${q.question.toLowerCase()}`} />;
+                    case 'range':
+                        return (<div className="space-y-2">
+                            <input type="range" value={value || q.min} onChange={e => handleInputChange(q.id, e.target.value)} min={q.min} max={q.max} step={q.step} className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer" />
+                            <div className="text-center text-lg font-semibold text-red-600">{Number(value || q.min).toLocaleString()} sq ft</div>
+                        </div>);
+                    case 'radio':
+                        return (<div className="space-y-2">{q.options.map(o => (
+                            <label key={o} className="flex items-center p-3 border-2 border-gray-300 rounded-lg cursor-pointer hover:border-red-600 transition">
+                                <input type="radio" name={q.id} value={o} checked={value === o} onChange={e => handleInputChange(q.id, e.target.value)} className="mr-3 w-5 h-5 text-red-600" /><span>{o}</span>
+                            </label>))}</div>);
+                    case 'checkbox':
+                        return (<div className="space-y-2">{q.options.map(o => (
+                            <label key={o} className="flex items-center p-3 border-2 border-gray-300 rounded-lg cursor-pointer hover:border-red-600 transition">
+                                <input type="checkbox" checked={(value || []).includes(o)} onChange={() => handleCheckboxChange(q.id, o)} className="mr-3 w-5 h-5 text-red-600" /><span>{o}</span>
+                            </label>))}</div>);
+                    case 'textarea':
+                        return <textarea value={value} onChange={e => handleInputChange(q.id, e.target.value)} placeholder={q.placeholder} rows="4" className={inputCls} />;
+                    case 'text': case 'tel': case 'email':
+                        return <input type={q.type} value={value} onChange={e => handleInputChange(q.id, e.target.value)} placeholder={q.placeholder} className={inputCls} />;
+                    case 'budget':
+                        return (<div className="space-y-4">
+                            <div><label className="block text-sm font-medium mb-2">Minimum Budget</label>
+                                <input type="number" value={value.min || ''} onChange={e => handleInputChange(q.id, { ...value, min: e.target.value })} placeholder="$0" className={inputCls} /></div>
+                            <div><label className="block text-sm font-medium mb-2">Maximum Budget</label>
+                                <input type="number" value={value.max || ''} onChange={e => handleInputChange(q.id, { ...value, max: e.target.value })} placeholder="$0" className={inputCls} /></div>
+                        </div>);
+                    default: return null;
+                }
+            };
+
+            if (showSummary) {
+                return (
+                    <div className="min-h-screen bg-gray-50 p-4"><div className="max-w-4xl mx-auto bg-white rounded-xl shadow-lg p-8">
+                        <div className="text-center mb-8">
+                            <div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-4"><Check className="w-10 h-10 text-white" /></div>
+                            <h1 className="text-3xl font-bold text-gray-900 mb-2">Consultation Complete!</h1>
+                            <p className="text-gray-600">Thank you for providing your information. Here's a summary of your responses:</p>
+                        </div>
+                        {sections.map((section, sIdx) => { const SectionIcon = section.icon; return (
+                            <div key={sIdx} className="mb-8">
+                                <div className="flex items-center mb-4"><SectionIcon className="w-6 h-6 text-red-600 mr-2" /><h2 className="text-2xl font-bold text-gray-900">{section.title}</h2></div>
+                                <div className="space-y-4 ml-8">{section.questions.map(q => {
+                                    const a = responses[q.id];
+                                    if (!a || (Array.isArray(a) && a.length === 0)) return null;
+                                    let d = a;
+                                    if (Array.isArray(a)) d = a.join(', ');
+                                    else if (typeof a === 'object') d = `$${parseInt(a.min || 0).toLocaleString()} - $${parseInt(a.max || 0).toLocaleString()}`;
+                                    return (<div key={q.id} className="border-l-4 border-red-600 pl-4"><p className="font-semibold text-gray-700">{q.question}</p><p className="text-gray-900">{d}</p></div>);
+                                })}</div>
+                            </div>); })}
+                        <div className="mt-8 p-6 bg-red-50 rounded-lg border-2 border-red-600">
+                            <h3 className="text-xl font-bold text-gray-900 mb-4">Next Steps</h3>
+                            <p className="text-gray-700 mb-4">Your responses have been recorded. Your neighborhood expert Will Gagnon with Red 1 Realty will email your Home Buying Guide created especially for you to assist in your home buying journey.</p>
+                            {submitStatus && (<div className={`mb-4 p-4 rounded-lg ${submitStatus.includes('✅') ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{submitStatus}</div>)}
+                            <div className="flex gap-4">
+                                <button onClick={() => { setShowSummary(false); setCurrentSection(0); setCurrentQuestion(0); setSubmitStatus(''); }} className="bg-gray-600 text-white px-6 py-3 rounded-lg hover:bg-gray-700 transition">Edit Responses</button>
+                                <button onClick={handleSubmit} disabled={isSending} className="bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 transition flex items-center disabled:opacity-50 disabled:cursor-not-allowed">
+                                    {isSending ? 'Submitting...' : (<><Send className="w-5 h-5 mr-2" />Submit Responses</>)}
+                                </button>
+                            </div>
+                        </div>
+                    </div></div>
+                );
+            }
+
+            const SectionIcon = sections[currentSection].icon;
+            return (
+                <div className="min-h-screen bg-gray-50 p-4"><div className="max-w-3xl mx-auto">
+                    <div className="bg-white rounded-t-xl shadow-lg p-6 text-center">
+                        <h1 className="text-3xl font-bold text-gray-900 mb-2">Home Buyer AI</h1>
+                        <p className="text-gray-600">Lifestyle &amp; Home Requirements Consultation</p>
+                    </div>
+                    <div className="bg-white shadow-lg px-6 py-4">
+                        <div className="flex items-center justify-between mb-2"><span className="text-sm font-medium text-gray-700">Progress</span><span className="text-sm font-medium text-gray-700">{Math.round(progress)}%</span></div>
+                        <div className="w-full bg-gray-200 rounded-full h-3"><div className="bg-red-600 h-3 rounded-full transition-all duration-300" style={{ width: `${progress}%` }} /></div>
+                    </div>
+                    <div className="bg-white shadow-lg px-6 py-4"><div className="flex justify-between">
+                        {sections.map((s, i) => { const NavIcon = s.icon; return (
+                            <div key={i} className={`flex items-center ${i === currentSection ? 'text-red-600' : 'text-gray-400'}`}><NavIcon className="w-5 h-5 mr-1" /><span className="text-xs font-medium hidden sm:inline">{s.title}</span></div>); })}
+                    </div></div>
+                    <div className="bg-white rounded-b-xl shadow-lg p-8">
+                        <div className="flex items-center mb-6"><SectionIcon className="w-8 h-8 text-red-600 mr-3" /><h2 className="text-2xl font-bold text-gray-900">{sections[currentSection].title}</h2></div>
+                        <div className="mb-8">
+                            <label className="block text-lg font-semibold text-gray-800 mb-4">{currentQuestionData?.question}{currentQuestionData?.required && <span className="text-red-600 ml-1">*</span>}</label>
+                            {renderInput(currentQuestionData)}
+                        </div>
+                        <div className="flex justify-between mt-8">
+                            <button onClick={handlePrevious} disabled={currentSection === 0 && currentQuestion === 0} className="flex items-center px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition disabled:opacity-50 disabled:cursor-not-allowed"><ChevronLeft className="w-5 h-5 mr-2" />Previous</button>
+                            <button onClick={handleNext} disabled={!canProceed()} className="flex items-center px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                                {currentSection === sections.length - 1 && currentQuestion === sections[currentSection].questions.length - 1 ? 'Complete' : 'Next'}<ChevronRight className="w-5 h-5 ml-2" />
+                            </button>
+                        </div>
+                    </div>
+                    <div className="text-center mt-6 text-gray-600 text-sm">Question {Math.min(answeredQuestions + 1, totalQuestions)} of {totalQuestions}</div>
+                </div></div>
+            );
+        };
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<RealEstateQuestionnaire />);
+    </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "Home Buyer AI by Red 1 Realty",
+  "short_name": "Home Buyer AI",
+  "description": "First-time home buyer readiness check for Central Ohio from Will Gagnon, Red 1 Realty.",
+  "id": "/",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#BB0000",
+  "categories": ["business", "finance", "lifestyle"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
