@@ -109,6 +109,8 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:18px 16px 120
     <button class="btn btn-p" id="startBtn" type="button">Start my readiness check</button>
     <p class="fine" style="margin-top:14px">No credit pull. Your answers go only to Will Gagnon at Red 1 Realty.</p>
     <div id="installHelp" class="fine hide" style="margin-top:10px"></div>
+    <a id="apkLink" class="btn btn-g hide" style="width:100%;margin-top:14px;text-decoration:none" href="https://homebuyer.willgagnon.com/download/Red1-HomeBuyerAI.apk" download>Get the Android app</a>
+    <p id="apkNote" class="fine hide" style="margin-top:8px">After it downloads, open it and allow installs from this source when Android asks.</p>
   </section>
 
   <!-- Question -->
@@ -411,6 +413,7 @@ var standalone = window.matchMedia("(display-mode: standalone)").matches || navi
 if(!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)){
   var ih=$("installHelp"); ih.textContent="Tip: to keep this on your iPhone, tap Share, then “Add to Home Screen.”"; ih.classList.remove("hide");
 }
+if(!standalone && /android/i.test(navigator.userAgent) && !/Red1HomeBuyerAI-Android/.test(navigator.userAgent)){ $("apkLink").classList.remove("hide"); $("apkNote").classList.remove("hide"); }
 if("serviceWorker" in navigator){ window.addEventListener("load", function(){ navigator.serviceWorker.register("/sw.js").catch(function(){}); }); }
 })();
 </script>

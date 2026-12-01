@@ -1,5 +1,5 @@
 // Home Buyer AI service worker: makes the app installable and loads offline.
-const CACHE = "hba-v5";
+const CACHE = "hba-v6";
 const ASSETS = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png", "/icons/mark-256.png", "/img/red1-logo.png"];
 
 self.addEventListener("install", (e) => {
