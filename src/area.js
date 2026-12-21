@@ -110,15 +110,18 @@ async function subdivisionIndex(env, ctx, origin, st) {
   return rows.map(([name, s, county, cousub, pop]) => ({ n: norm(shortName(name)), name, st: s, county, cousub, pop }));
 }
 
-function bestMatch(list, q, st) {
+const EXACT = [(x, q) => x.n === q];
+const FUZZY = [(x, q) => x.n.startsWith(q + " "), (x, q) => ` ${x.n} `.includes(` ${q} `)];
+
+// Communities with no Census boundary of their own, read through the township that holds them.
+const ALIASES = {
+  "39|lewis center": { n: "orange", county: "041", note: "Census numbers are for Orange Township (Delaware County), which includes Lewis Center." },
+};
+
+function bestMatch(list, q, st, tiers = [...EXACT, ...FUZZY]) {
   const pool = st ? list.filter((x) => x.st === st) : list;
-  const tiers = [
-    (x) => x.n === q,
-    (x) => x.n.startsWith(q + " "),
-    (x) => ` ${x.n} `.includes(` ${q} `),
-  ];
   for (const test of tiers) {
-    const hits = pool.filter(test);
+    const hits = pool.filter((x) => test(x, q));
     if (!hits.length) continue;
     hits.sort((a, b) => {
       if (!st) {
@@ -143,22 +146,29 @@ async function lookup(city, stAbbr, env, ctx, origin) {
   const st = stAbbr ? STATES[stAbbr]?.[0] : "";
   let geo = null, others = [];
 
-  const places = await placeIndex(env, ctx, origin);
-  const m = bestMatch(places, q, st);
-  if (m) {
-    geo = { kind: "place", name: m.hit.name, st: m.hit.st, forClause: `for=place:${m.hit.place}&in=state:${m.hit.st}` };
-    others = m.others;
-  } else if (st) {
-    const subs = await subdivisionIndex(env, ctx, origin, st);
-    const s = bestMatch(subs, q, st);
-    if (s) {
-      geo = {
-        kind: "town",
-        name: s.hit.name,
-        st: s.hit.st,
-        forClause: `for=county%20subdivision:${s.hit.cousub}&in=state:${s.hit.st}%20county:${s.hit.county}`,
-      };
-      others = s.others;
+  let note = "";
+  const asPlace = (m) => ({ kind: "place", name: m.hit.name, st: m.hit.st, forClause: `for=place:${m.hit.place}&in=state:${m.hit.st}` });
+  const asTown = (m) => ({
+    kind: "town", name: m.hit.name, st: m.hit.st,
+    forClause: `for=county%20subdivision:${m.hit.cousub}&in=state:${m.hit.st}%20county:${m.hit.county}`,
+  });
+
+  const alias = ALIASES[`${st || "39"}|${q}`];
+  if (alias) {
+    const aSt = st || "39";
+    const subs = (await subdivisionIndex(env, ctx, origin, aSt)).filter((x) => x.county === alias.county);
+    const m = bestMatch(subs, alias.n, aSt, EXACT);
+    if (m) { geo = asTown(m); note = alias.note; }
+  }
+  if (!geo) {
+    // Exact names first (a city, then a town or township), then close matches in the same order,
+    // so "Cherry Hill NJ" finds Cherry Hill township before the Cherry Hill Mall area.
+    const places = await placeIndex(env, ctx, origin);
+    const subs = st ? await subdivisionIndex(env, ctx, origin, st) : [];
+    const tries = [[places, EXACT, asPlace], [subs, EXACT, asTown], [places, FUZZY, asPlace], [subs, FUZZY, asTown]];
+    for (const [list, tiers, make] of tries) {
+      const m = bestMatch(list, q, st, tiers);
+      if (m) { geo = make(m); others = m.others; break; }
     }
   }
   if (!geo) return { ok: false, error: "not_found", city, state: stAbbr };
@@ -172,7 +182,8 @@ async function lookup(city, stAbbr, env, ctx, origin) {
   const abbr = FIPS_TO_ABBR[geo.st] || "";
   return {
     ok: true,
-    city: shortName(geo.name),
+    city: note ? city.replace(/\b\w/g, (c) => c.toUpperCase()) : shortName(geo.name),
+    note,
     state: abbr,
     stateName: STATES[abbr]?.[1] || "",
     censusName: geo.name,
@@ -204,12 +215,12 @@ export async function handleArea(req, env, ctx) {
   if (!city) return Response.json({ ok: false, error: "no_city" }, { status: 400 });
   if (!env.CENSUS_API_KEY) return Response.json({ ok: false, error: "setup_needed" }, { status: 503 });
   try {
-    const data = await cachedJson(ctx, url.origin, `area-v1-${encodeURIComponent(norm(city))}-${st}`, 30 * DAY, async () => {
+    const data = await cachedJson(ctx, url.origin, `area-v2-${encodeURIComponent(norm(city))}-${st}`, 30 * DAY, async () => {
       const r = await lookup(city, st, env, ctx, url.origin);
       return r.ok ? r : null; // don't cache misses
     });
     if (data) {
-      return Response.json(data, { headers: { "Cache-Control": "public, max-age=86400" } });
+      return Response.json(data, { headers: { "Cache-Control": "public, max-age=3600" } });
     }
     return Response.json({ ok: false, error: "not_found", city, state: st }, { status: 404 });
   } catch (e) {

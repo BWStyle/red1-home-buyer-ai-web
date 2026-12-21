@@ -123,6 +123,7 @@ function cardBody(d, c, opts){
     ["Population", whole(s.population), whole(s.housingUnits)+" homes and apartments"]
   ];
   var h = '<div class="area-h"><h3>'+esc(where)+'</h3>'+(d.stateName?'<span class="fine">'+esc(d.stateName)+'</span>':'')+'</div>';
+  if(d.note) h += '<p class="fine">'+esc(d.note)+'</p>';
   if(c && c.city && d.city && d.city.toLowerCase()!==c.city.toLowerCase())
     h += '<p class="fine">Closest match for “'+esc(label(c))+'”.</p>';
   if(d.alsoMatched && d.alsoMatched.length && !(c&&c.state))
