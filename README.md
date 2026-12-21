@@ -31,3 +31,13 @@ Cloudflare deploys this repo automatically on each push to `main` once it's conn
 
 GoHighLevel: in Cloudflare open the worker > Settings > Variables and Secrets > add a **Secret** named
 `GHL_WEBHOOK_URL` with the Inbound Webhook URL from the GoHighLevel workflow.
+
+## Buyer guide PDF
+
+`POST /api/guide` builds a lead's personal Red 1 Home Buyer Guide (about 13 pages) and returns the PDF.
+The Sheet script calls it about a minute after each new lead, saves the PDF to Google Drive
+("Home Buyer AI Guides", named `Lastname-Home Buyer Guide-MM-DD-YYYY`) and puts the link in Will's alert.
+It needs the header `X-Guide-Key` to match the Cloudflare Secret `GUIDE_SECRET` (the Sheet script's `setup` makes the key).
+Only the buyer's answers are sent, never their email or phone.
+`GET /api/guide/sample` is a sample guide for a made-up buyer in Elyria, OH (`?format=html` for the HTML).
+PDFs are printed with Cloudflare Browser Rendering (the `BROWSER` binding in wrangler.jsonc).

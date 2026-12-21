@@ -1,14 +1,20 @@
 // Home Buyer AI Leads - Google Apps Script for the "Home Buyer AI Leads" Sheet (Extensions > Apps Script).
 // Red 1 Realty, Will Gagnon.
 //
-// 1. Saves every lead from the Home Buyer AI apps as a row (same as before).
-// 2. Emails Will a new-lead alert with a preview of the buyer's report.
-// 3. The alert's "Review and send" button opens a page where Will can add a note and send the report
-//    to the buyer with one click. Nothing goes to a buyer until Will presses Send.
+// 1. Saves every lead from the Home Buyer AI apps as a row.
+// 2. About a minute later, builds the buyer's own Red 1 Home Buyer Guide (PDF) on homebuyer.willgagnon.com
+//    and saves it to Google Drive, folder "Home Buyer AI Guides", named "Lastname-Home Buyer Guide-MM-DD-YYYY".
+// 3. Emails Will a new-lead alert with buttons to open the guide in Drive and to review the buyer email.
+// 4. The review page has the email to the buyer, ready to edit, with the guide attached.
+//    Nothing goes to a buyer until Will presses Send on that page.
 //
-// Setup: paste this over the old code, save, then Deploy > Manage deployments > edit (pencil) >
-// Version: New version > Deploy. Keep the SAME deployment so the web app URL doesn't change.
-// Then run testAlertForLastRow once from the editor to approve email permission.
+// Setup (once):
+//   a. Paste this over the old code and save.
+//   b. Run setup from the toolbar and approve the permissions (Drive, email, triggers, outside requests).
+//      It makes the Drive folder and a private key, and the log shows the key.
+//   c. In Cloudflare, add that key to the red1-home-buyer-ai-web worker as a Secret named GUIDE_SECRET.
+//   d. Deploy > Manage deployments > edit (pencil) > Version: New version > Deploy. Same deployment, same URL.
+//   e. Run testGuideForRow to build a guide for the test lead in row 6 and get the alert.
 
 var ALERT_TO = 'willgagnonrealtor@gmail.com';     // where new-lead alerts go
 var REPLY_TO = 'willgagnonrealtor@gmail.com';     // buyers' replies go here
@@ -16,7 +22,15 @@ var FROM_NAME = 'Will Gagnon, Red 1 Realty';
 var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxqxJA0LhKnE9PRRTyGi8HhXDqkGAxXRH3gkipIqLOBMLiVGjXgueyNlCVhtVA25us/exec';
 var SITE = 'https://homebuyer.willgagnon.com';
 var PHONE = '614-571-4697';
-var EXTRA = ['reviewToken', 'alertSentAt', 'reportSentAt'];
+var FOLDER_NAME = 'Home Buyer AI Guides';
+var TZ = 'America/New_York';
+var TEST_ROW = 6;                                  // the "Test Will" lead (Elyria, OH)
+var EXTRA = ['reviewToken', 'alertSentAt', 'guideUrl', 'guideFileId', 'guideCity', 'guideState', 'guideMadeAt', 'guideError', 'guideSentAt'];
+// Only these answers go to the guide builder. Never email or phone.
+var GUIDE_FIELDS = ['fullName', 'firstName', 'lastName', 'readinessScore', 'readinessTier', 'timeline', 'timelineToPurchase',
+  'budget', 'budgetRange', 'budgetMin', 'budgetMax', 'preApproval', 'preApprovalStatus', 'credit', 'downPayment', 'income',
+  'debts', 'assistance', 'firstTime', 'primaryReason', 'homeType', 'propertyType', 'bedrooms', 'bathrooms', 'mustHave',
+  'mustHaveFeatures', 'workFromHome', 'areas', 'preferredAreas', 'otherAreas', 'communityType'];
 
 /* ---------------- Web app ---------------- */
 
@@ -30,7 +44,7 @@ function doPost(e) { return save_(e); }
 function save_(e) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  var row, headers, lead = {};
+  var row, lead = {};
   try {
     var sh = sheet_();
     var p = (e && e.parameter) || {};
@@ -40,19 +54,104 @@ function save_(e) {
       'credit','downPayment','income','debts','assistance','firstTime','primaryReason',
       'homeType','bedrooms','bathrooms','mustHave','workFromHome','areas',
       'communityType','notes','source'];
-    headers = sh.getLastRow() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0] : [];
+    var headers = sh.getLastRow() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0] : [];
     if (!headers.length) headers = first.slice();
     Object.keys(lead).concat(EXTRA).forEach(function (h) { if (headers.indexOf(h) < 0) headers.push(h); });
     sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
     lead.reviewToken = Utilities.getUuid();
     sh.appendRow(headers.map(function (h) { return lead[h] || ''; }));
     row = sh.getLastRow();
+    queueGuide_(row);
   } finally {
     lock.releaseLock();
   }
-  // The lead is saved. A problem with the alert email never loses it.
-  try { alertWill_(row); } catch (err) { console.error('alert failed for row ' + row + ': ' + err); }
+  // The lead is saved. The guide is built about a minute from now, then Will gets the alert.
+  // If that can't be scheduled, he gets the alert now, without the guide.
+  try { scheduleGuides_(); } catch (err) {
+    console.error('could not schedule the guide for row ' + row + ': ' + err);
+    try { setCell_(row, 'guideError', 'Not scheduled: ' + err); alertWill_(row); } catch (err2) { console.error(err2); }
+  }
   return ContentService.createTextOutput('{"ok":true}').setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------------- Guide queue (runs on a timer) ---------------- */
+
+function queueGuide_(row) {
+  var props = PropertiesService.getScriptProperties();
+  var q = JSON.parse(props.getProperty('guideQueue') || '[]');
+  if (q.indexOf(row) < 0) q.push(row);
+  props.setProperty('guideQueue', JSON.stringify(q));
+}
+
+function scheduleGuides_() {
+  var on = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'processGuideQueue'; });
+  if (!on) ScriptApp.newTrigger('processGuideQueue').timeBased().after(30 * 1000).create();
+}
+
+// Builds the guide for each new lead, saves it to Drive, then sends Will the alert.
+function processGuideQueue() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'processGuideQueue') ScriptApp.deleteTrigger(t);
+  });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  var props = PropertiesService.getScriptProperties(), batch;
+  try {
+    var q = JSON.parse(props.getProperty('guideQueue') || '[]');
+    batch = q.slice(0, 5);
+    props.setProperty('guideQueue', JSON.stringify(q.slice(5)));
+  } finally {
+    lock.releaseLock();
+  }
+  batch.forEach(function (row) {
+    try { makeGuide_(row); } catch (err) { setCell_(row, 'guideError', String(err.message || err)); }
+    try {
+      var lead = readRow_(row);
+      if (lead && !lead.alertSentAt) alertWill_(row);
+    } catch (err) { console.error('alert failed for row ' + row + ': ' + err); }
+  });
+  if (JSON.parse(props.getProperty('guideQueue') || '[]').length) scheduleGuides_();
+}
+
+// Builds this row's guide PDF on homebuyer.willgagnon.com and saves it in the Drive folder.
+function makeGuide_(row) {
+  var lead = readRow_(row);
+  if (!lead) throw new Error('row ' + row + ' is empty');
+  var key = PropertiesService.getScriptProperties().getProperty('GUIDE_SECRET');
+  if (!key) throw new Error('setup is not finished: run setup and add the key in Cloudflare');
+  var answers = {};
+  GUIDE_FIELDS.forEach(function (f) { if (lead[f]) answers[f] = lead[f]; });
+  var res = UrlFetchApp.fetch(SITE + '/api/guide', {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify(answers),
+    headers: { 'X-Guide-Key': key }, muteHttpExceptions: true,
+  });
+  var code = res.getResponseCode();
+  if (code === 401) throw new Error('the key in Cloudflare (GUIDE_SECRET) does not match this script');
+  if (code !== 200) throw new Error('the guide site answered ' + code + ': ' + res.getContentText().slice(0, 200));
+  var h = res.getHeaders();
+  var city = decodeURIComponent(h['X-City'] || h['x-city'] || '');
+  var state = h['X-State'] || h['x-state'] || '';
+  var name = lastName_(lead) + '-Home Buyer Guide-' + Utilities.formatDate(new Date(), TZ, 'MM-dd-yyyy');
+  var file = folder_().createFile(res.getBlob().setName(name + '.pdf').setContentType('application/pdf'));
+  file.setName(name);
+  if (lead.guideFileId) { try { DriveApp.getFileById(lead.guideFileId).setTrashed(true); } catch (e) {} } // replace an older guide
+  setCell_(row, 'guideFileId', file.getId());
+  setCell_(row, 'guideUrl', file.getUrl());
+  setCell_(row, 'guideCity', city);
+  setCell_(row, 'guideState', state);
+  setCell_(row, 'guideMadeAt', new Date());
+  setCell_(row, 'guideError', '');
+  return file;
+}
+
+function folder_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('guideFolderId');
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  var it = DriveApp.getFoldersByName(FOLDER_NAME);
+  var folder = it.hasNext() ? it.next() : DriveApp.createFolder(FOLDER_NAME);
+  props.setProperty('guideFolderId', folder.getId());
+  return folder;
 }
 
 /* ---------------- New-lead alert to Will ---------------- */
@@ -64,10 +163,9 @@ function alertWill_(row) {
     lead.reviewToken = Utilities.getUuid();
     setCell_(row, 'reviewToken', lead.reviewToken);
   }
-  var name = lead.fullName || ((lead.firstName || '') + ' ' + (lead.lastName || '')).trim() || 'New lead';
+  var name = fullName_(lead) || 'New lead';
   var hot = lead.leadTemperature === 'HOT';
   var score = lead.readinessScore ? ' · ' + lead.readinessScore + '/100 ' + (lead.readinessTier || '') : '';
-  var reviewUrl = WEB_APP_URL + '?action=review&row=' + row + '&t=' + encodeURIComponent(lead.reviewToken);
   var sheetUrl = SpreadsheetApp.getActiveSpreadsheet().getUrl() + '#gid=' + sheet_().getSheetId() + '&range=A' + row;
 
   var facts = [
@@ -77,6 +175,9 @@ function alertWill_(row) {
     ['Home type', lead.homeType], ['Areas', lead.areas || lead.preferredAreas],
     ['Notes', lead.notes || lead.additionalInfo], ['Came from', lead.source],
   ];
+  var guide = lead.guideUrl
+    ? '<p style="margin:18px 0 6px"><a href="' + lead.guideUrl + '" style="display:inline-block;background:#141414;color:#fff;text-decoration:none;font-weight:bold;padding:12px 18px;border-radius:8px">Open ' + esc_(lastName_(lead)) + '\'s guide in Drive</a></p>'
+    : '<p style="margin:18px 0 6px;color:#8A0000"><b>The guide wasn\'t built:</b> ' + esc_(lead.guideError || 'unknown reason') + ' You can try again from the review page.</p>';
   var html =
     '<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#111">' +
     '<div style="background:#000;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0">' +
@@ -87,13 +188,10 @@ function alertWill_(row) {
     facts.filter(function (f) { return f[1]; }).map(function (f) {
       return '<tr><td style="padding:5px 10px 5px 0;color:#5d5d5d;white-space:nowrap;vertical-align:top">' + esc_(f[0]) +
         '</td><td style="padding:5px 0">' + esc_(f[1]) + '</td></tr>';
-    }).join('') + '</table>' +
-    '<p style="margin:18px 0 6px"><a href="' + reviewUrl + '" style="display:inline-block;background:#BB0000;color:#fff;text-decoration:none;font-weight:bold;padding:12px 18px;border-radius:8px">Review and send report to ' + esc_(lead.email) + '</a></p>' +
+    }).join('') + '</table>' + guide +
+    '<p style="margin:10px 0 6px"><a href="' + reviewUrl_(row, lead.reviewToken) + '" style="display:inline-block;background:#BB0000;color:#fff;text-decoration:none;font-weight:bold;padding:12px 18px;border-radius:8px">Review the email to ' + esc_(lead.email) + '</a></p>' +
     '<p style="font-size:12.5px;color:#5d5d5d;margin:6px 0 0">Nothing goes to the buyer until you press Send on that page. ' +
-    '<a href="' + sheetUrl + '" style="color:#BB0000">Open this lead in the Sheet</a></p>' +
-    '<hr style="border:0;border-top:1px solid #e4e4e4;margin:20px 0">' +
-    '<p style="font-size:13px;color:#5d5d5d;margin:0 0 10px">Preview of the report the buyer will get:</p>' +
-    reportHtml_(lead) + '</div></div>';
+    '<a href="' + sheetUrl + '" style="color:#BB0000">Open this lead in the Sheet</a></p></div></div>';
 
   MailApp.sendEmail({
     to: ALERT_TO,
@@ -104,125 +202,112 @@ function alertWill_(row) {
   setCell_(row, 'alertSentAt', new Date());
 }
 
-/* ---------------- Review page and send ---------------- */
+function reviewUrl_(row, token) {
+  return WEB_APP_URL + '?action=review&row=' + row + '&t=' + encodeURIComponent(token);
+}
+
+/* ---------------- Review page: the buyer email, ready to edit ---------------- */
+
+function draftFor_(lead) {
+  var first = firstName_(lead), city = lead.guideCity;
+  var oh = (lead.guideState || 'OH') === 'OH';
+  var newBuild = /new construction/i.test(String(lead.homeType || lead.propertyType || ''));
+  var parts = ['your timeline'];
+  if (oh) parts.push('down payment help in Ohio');
+  parts.push(city ? 'a guide to ' + city + ' with schools, parks and places to eat' : 'what each step costs');
+  var list = parts.length > 2 ? parts.slice(0, -1).join(', ') + ', and ' + parts[parts.length - 1] : parts.join(' and ');
+  return {
+    subject: 'Your home buying plan' + (city ? ' for ' + city : ''),
+    body: (first ? 'Hi ' + first + ',' : 'Hi,') + '\n\n' +
+      'I put together your personal home buying plan, with ' + list + '. It\'s attached as a PDF.\n\n' +
+      'The first step is small: pull your free credit reports this week and check them for errors.\n\n' +
+      'When you\'re ready to talk about pre-approval' + (newBuild ? ' or new construction' : '') + ', call or text me at ' + PHONE + '.\n\n' +
+      'Will',
+  };
+}
 
 function reviewPage_(row, token) {
-  var lead = checkToken_(row, token);
-  var body;
+  var lead = checkToken_(row, token), body;
+  var box = 'width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border:1.5px solid #e4e4e4;border-radius:10px;margin:6px 0 14px';
+  var btn = 'border:0;border-radius:10px;padding:14px 18px;font-weight:bold;font-size:16px;width:100%;cursor:pointer;color:#fff;';
   if (!lead) {
     body = '<h2>This link isn\'t valid anymore.</h2><p>Open the lead in the Sheet instead.</p>';
-  } else if (lead.reportSentAt) {
-    body = '<h2>Already sent</h2><p>The report went to ' + esc_(lead.email) + ' on ' + esc_(String(lead.reportSentAt)) + '.</p>' + reportHtml_(lead);
+  } else if (lead.guideSentAt) {
+    body = '<h2>Already sent</h2><p>The guide went to ' + esc_(lead.email) + ' on ' + esc_(String(lead.guideSentAt)) + '.</p>' +
+      (lead.guideUrl ? '<p><a href="' + lead.guideUrl + '" style="color:#BB0000;font-weight:bold">Open the guide in Drive</a></p>' : '');
+  } else if (!lead.guideFileId) {
+    body = '<h2 style="margin:0 0 6px">' + esc_(fullName_(lead)) + '\'s guide isn\'t built yet</h2>' +
+      (lead.guideError ? '<p style="color:#8A0000">Last try: ' + esc_(lead.guideError) + '</p>' : '') +
+      '<button id="make" style="' + btn + 'background:#141414">Build the guide now</button><p id="msg" style="font-weight:bold;margin:12px 0"></p>' +
+      '<script>document.getElementById("make").onclick=function(){var b=this;b.disabled=true;b.textContent="Building, about 30 seconds...";' +
+      'google.script.run.withSuccessHandler(function(){location.reload();})' +
+      '.withFailureHandler(function(err){document.getElementById("msg").textContent="Not built: "+err.message;b.disabled=false;b.textContent="Try again";})' +
+      '.rebuildGuide(' + Number(row) + ',' + JSON.stringify(String(token)) + ');};</script>';
   } else {
+    var d = draftFor_(lead);
     body =
-      '<h2 style="margin:0 0 6px">Send the report to ' + esc_(lead.email) + '?</h2>' +
-      '<p style="color:#5d5d5d;margin:0 0 14px">It goes from your Gmail, and replies come to ' + esc_(REPLY_TO) + '.</p>' +
-      '<label for="note" style="font-weight:bold;font-size:14px">Add a personal note (optional)</label>' +
-      '<textarea id="note" rows="4" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1.5px solid #e4e4e4;border-radius:10px;margin:6px 0 12px" placeholder="Great talking with you..."></textarea>' +
-      '<button id="send" style="background:#BB0000;color:#fff;border:0;border-radius:10px;padding:14px 18px;font-weight:bold;font-size:16px;width:100%;cursor:pointer">Send report to ' + esc_(lead.email) + '</button>' +
+      '<h2 style="margin:0 0 6px">Email ' + esc_(fullName_(lead)) + ' the guide</h2>' +
+      '<p style="margin:0 0 14px"><a href="' + lead.guideUrl + '" target="_blank" style="color:#BB0000;font-weight:bold">Open the guide in Drive</a> to check it first.</p>' +
+      '<p style="margin:0;color:#5d5d5d;font-size:14px">To: <b style="color:#111">' + esc_(lead.email) + '</b> · replies go to ' + esc_(REPLY_TO) + '</p>' +
+      '<label for="subj" style="display:block;font-weight:bold;font-size:14px;margin-top:14px">Subject</label>' +
+      '<input id="subj" style="' + box + '" value="' + esc_(d.subject) + '">' +
+      '<label for="body" style="font-weight:bold;font-size:14px">Message</label>' +
+      '<textarea id="body" rows="12" style="' + box + '">' + esc_(d.body) + '</textarea>' +
+      '<p style="margin:0 0 14px;font-size:14px;color:#5d5d5d">Attached: ' + esc_(lastName_(lead)) + '-Home Buyer Guide.pdf</p>' +
+      '<button id="send" style="' + btn + 'background:#BB0000">Send to ' + esc_(lead.email) + '</button>' +
       '<p id="msg" style="font-weight:bold;margin:12px 0"></p>' +
-      '<p style="color:#5d5d5d;font-size:13px;margin:18px 0 8px">Preview:</p>' + reportHtml_(lead) +
-      '<script>document.getElementById("send").onclick=function(){var b=this;b.disabled=true;b.textContent="Sending...";' +
+      '<p style="font-size:13px;color:#5d5d5d">Want a fresh guide first? <a href="#" id="redo" style="color:#BB0000">Rebuild it</a> (replaces the one in Drive).</p>' +
+      '<script>var R=' + Number(row) + ',T=' + JSON.stringify(String(token)) + ';' +
+      'document.getElementById("send").onclick=function(){var b=this;b.disabled=true;b.textContent="Sending...";' +
       'google.script.run.withSuccessHandler(function(m){document.getElementById("msg").textContent=m;b.textContent="Sent";})' +
       '.withFailureHandler(function(err){document.getElementById("msg").textContent="Not sent: "+err.message;b.disabled=false;b.textContent="Try again";})' +
-      '.sendReport(' + Number(row) + ',' + JSON.stringify(String(token)) + ',document.getElementById("note").value);};</script>';
+      '.sendGuide(R,T,document.getElementById("subj").value,document.getElementById("body").value);};' +
+      'document.getElementById("redo").onclick=function(e){e.preventDefault();document.getElementById("msg").textContent="Rebuilding, about 30 seconds...";' +
+      'google.script.run.withSuccessHandler(function(){location.reload();})' +
+      '.withFailureHandler(function(err){document.getElementById("msg").textContent="Not rebuilt: "+err.message;}).rebuildGuide(R,T);};</script>';
   }
   return HtmlService.createHtmlOutput(
     '<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;padding:16px;color:#111">' + body + '</div>')
-    .setTitle('Home Buyer AI report review')
+    .setTitle('Home Buyer Guide review')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-// Called from the review page. Sends the buyer's report once, after Will presses Send.
-function sendReport(row, token, note) {
+// Called from the review page. Sends the buyer the email with the guide attached, once, after Will presses Send.
+function sendGuide(row, token, subject, message) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     var lead = checkToken_(row, token);
     if (!lead) throw new Error('this link is no longer valid');
-    if (lead.reportSentAt) return 'Already sent on ' + lead.reportSentAt + '.';
+    if (lead.guideSentAt) return 'Already sent on ' + lead.guideSentAt + '.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email || '')) throw new Error('the lead has no valid email');
-    var first = firstName_(lead);
-    var noteHtml = String(note || '').trim()
-      ? '<p style="font-size:15px;line-height:1.5;white-space:pre-wrap">' + esc_(String(note).trim()) + '</p>' : '';
+    if (!lead.guideFileId) throw new Error('the guide is not built yet');
+    subject = String(subject || '').trim();
+    message = String(message || '').trim();
+    if (!subject || !message) throw new Error('add a subject and a message');
+    var pdf = DriveApp.getFileById(lead.guideFileId).getBlob().setName(lastName_(lead) + '-Home Buyer Guide.pdf');
     MailApp.sendEmail({
       to: lead.email,
       replyTo: REPLY_TO,
       name: FROM_NAME,
-      subject: (first ? first + ', your' : 'Your') + ' home buying plan from Will Gagnon',
-      htmlBody: '<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#111">' + noteHtml + reportHtml_(lead) + '</div>',
+      subject: subject,
+      body: message,
+      htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#111;max-width:620px">' +
+        message.split(/\n{2,}/).map(function (p) { return '<p>' + esc_(p).replace(/\n/g, '<br>') + '</p>'; }).join('') + '</div>',
+      attachments: [pdf],
     });
-    setCell_(Number(row), 'reportSentAt', new Date());
-    return 'Sent to ' + lead.email + '.';
+    setCell_(Number(row), 'guideSentAt', new Date());
+    return 'Sent to ' + lead.email + ' with the guide attached.';
   } finally {
     lock.releaseLock();
   }
 }
 
-/* ---------------- The buyer's report ---------------- */
-
-var TIER_TEXT = {
-  'Ready to shop': "You're in great shape. The next move is lining up showings and getting your offer strategy ready.",
-  'Almost there': "You're close. A couple of moves now will put you in a strong spot to write an offer.",
-  'Getting ready': 'You have a solid start. A 3–6 month game plan can get you to the closing table.',
-  'Building the foundation': 'Everyone starts somewhere. With a clear plan, homeownership may be closer than you think.',
-};
-
-function stepsFor_(a) {
-  var s = [];
-  if (a.preApproval === 'Not yet' || a.preApproval === "I'm pre-qualified (quick estimate)" || a.preApproval === 'No')
-    s.push('<b>Get a full pre-approval.</b> It tells you exactly what you can spend, and sellers take your offer seriously. Will can connect you with trusted local lenders.');
-  if (a.credit === "I don't know") s.push('<b>Check your credit for free.</b> Pull your reports at AnnualCreditReport.com so there are no surprises when a lender looks.');
-  else if (a.credit === 'Below 580' || a.credit === '580 – 619') s.push('<b>Boost your credit score.</b> Pay every bill on time and get card balances under 30% of their limits. Even 20–40 points can lower your rate and open more loan options.');
-  if (a.downPayment === 'Nothing saved yet' || a.downPayment === 'Under $5,000' || a.assistance === 'Yes, tell me what I may qualify for')
-    s.push('<b>Look into down payment assistance.</b> The Ohio Housing Finance Agency and some local programs help first-time buyers with down payment and closing costs. Will can walk you through what may fit.');
-  if (a.income === 'Self-employed / 1099') s.push('<b>Gather 2 years of tax returns.</b> Lenders usually average self-employed income over two years, so have your returns and a year-to-date profit and loss ready.');
-  if (a.income === 'W-2 job, less than 2 years' || a.income === 'Between jobs') s.push("<b>Keep your job steady.</b> Lenders like to see stable income. Avoid switching jobs while you're getting ready to buy if you can.");
-  if (a.debts === 'Over $1,200' || a.debts === '$700 – $1,200') s.push('<b>Pay down a monthly payment.</b> Lowering your monthly debts raises how much home you qualify for. Hold off on any new car loans or credit cards.');
-  s.push('<b>Know your true monthly cost.</b> Budget for taxes, insurance and any HOA fee, not just the loan payment, so your new home feels comfortable.');
-  if (/0–3 months|3–6 months|3-6 months|0-3 months/.test(a.timeline || ''))
-    s.push('<b>Set up a custom home search.</b> Will can send new listings that match what you told us the moment they hit the market.');
-  else s.push("<b>Book a free planning call.</b> Will can map out a month-by-month plan so you're ready when the right home comes along.");
-  return s.slice(0, 5);
-}
-
-function areaLink_(a) {
-  if (a.areaReportUrl && a.areaReportUrl.indexOf(SITE) === 0) return a.areaReportUrl;
-  var txt = String(a.areas || a.preferredAreas || '')
-    .replace(/Other:\s*/g, '').replace(/Not sure yet,?\s*/g, '')
-    .replace(/\s*\/\s*/g, ', ').replace(/Columbus city/g, 'Columbus OH').trim();
-  return txt ? SITE + '/areas?a=' + encodeURIComponent(txt) : '';
-}
-
-function reportHtml_(a) {
-  var first = firstName_(a);
-  var score = Number(a.readinessScore) || 0;
-  var tier = a.readinessTier || '';
-  var color = score >= 80 ? '#1d7a3a' : score >= 60 ? '#3c7a1d' : score >= 40 ? '#b26a00' : '#BB0000';
-  var told = [
-    ['When', a.timeline], ['Price range', budgetText_(a)], ['Home type', a.homeType],
-    ['Bedrooms / baths', [a.bedrooms, a.bathrooms].filter(String).join(' / ')],
-    ['Must-haves', a.mustHave || a.mustHaveFeatures], ['Areas', String(a.areas || a.preferredAreas || '').replace(/Other:\s*/g, '')],
-  ].filter(function (r) { return r[1]; });
-  var link = areaLink_(a);
-  return '' +
-    '<div style="border:1px solid #e4e4e4;border-radius:12px;overflow:hidden">' +
-    '<div style="background:#000;color:#fff;padding:14px 18px"><b>Home Buyer AI</b> <span style="color:#ccc;font-size:13px">· Will Gagnon, Red 1 Realty</span></div>' +
-    '<div style="padding:18px">' +
-    '<h2 style="margin:0 0 10px;font-size:21px">' + (first ? esc_(first) + ', here\'s' : "Here's") + ' your home buying plan</h2>' +
-    (score ? '<p style="margin:0 0 6px;font-size:15px">Readiness score: <b style="font-size:26px;color:' + color + '">' + score + '</b> / 100 · <b style="color:' + color + '">' + esc_(tier) + '</b></p>' +
-      '<p style="margin:0 0 14px;color:#444;line-height:1.5">' + esc_(TIER_TEXT[tier] || '') + '</p>' : '') +
-    '<h3 style="margin:16px 0 8px;font-size:17px">Your next steps</h3><ol style="padding-left:20px;margin:0;line-height:1.5">' +
-    stepsFor_(a).map(function (x) { return '<li style="margin-bottom:8px">' + x + '</li>'; }).join('') + '</ol>' +
-    (told.length ? '<h3 style="margin:16px 0 8px;font-size:17px">What you told us</h3><table style="border-collapse:collapse;font-size:14px">' +
-      told.map(function (r) { return '<tr><td style="padding:4px 12px 4px 0;color:#5d5d5d;vertical-align:top">' + esc_(r[0]) + '</td><td style="padding:4px 0">' + esc_(r[1]) + '</td></tr>'; }).join('') + '</table>' : '') +
-    (link ? '<p style="margin:16px 0 0"><a href="' + link + '" style="display:inline-block;background:#BB0000;color:#fff;text-decoration:none;font-weight:bold;padding:11px 16px;border-radius:8px">See your neighborhood reports</a></p>' +
-      '<p style="font-size:12.5px;color:#5d5d5d;margin:6px 0 0">Home values, rent, commute times and more for each area you picked.</p>' : '') +
-    '<div style="background:#000;color:#fff;border-radius:10px;padding:14px;margin-top:18px">' +
-    '<b>Will Gagnon, REALTOR®</b><br><span style="color:#ccc;font-size:13px">Red 1 Realty · Working Smarter For You</span><br>' +
-    '<a href="tel:+16145714697" style="color:#fff">' + PHONE + '</a> · <a href="mailto:' + REPLY_TO + '" style="color:#fff">' + REPLY_TO + '</a></div>' +
-    '<p style="font-size:11.5px;color:#5d5d5d;margin:12px 0 0">Your score is an educational estimate, not a loan approval. A lender makes the final call on what you qualify for. Equal Housing Opportunity.</p>' +
-    '</div></div>';
+// Called from the review page: builds the guide again (new rates, places and answers).
+function rebuildGuide(row, token) {
+  if (!checkToken_(row, token)) throw new Error('this link is no longer valid');
+  makeGuide_(Number(row));
+  return 'ok';
 }
 
 /* ---------------- Helpers ---------------- */
@@ -252,8 +337,15 @@ function checkToken_(row, token) {
   var lead = readRow_(row);
   return lead && token && lead.reviewToken && lead.reviewToken === String(token) ? lead : null;
 }
+function fullName_(a) {
+  return String(a.fullName || ((a.firstName || '') + ' ' + (a.lastName || ''))).trim();
+}
 function firstName_(a) {
-  return String(a.firstName || String(a.fullName || '').split(' ')[0] || '').trim();
+  return String(a.firstName || fullName_(a).split(/\s+/)[0] || '').trim();
+}
+function lastName_(a) {
+  var n = String(a.lastName || fullName_(a).split(/\s+/).slice(-1)[0] || 'Buyer').trim();
+  return n.replace(/[\/\\:*?"<>|]/g, '') || 'Buyer';
 }
 function budgetText_(a) {
   if (a.budget) return a.budget;
@@ -268,7 +360,21 @@ function esc_(s) {
 
 /* ---------------- Run these from the editor ---------------- */
 
-// Sends the new-lead alert for the newest row, so you can see it work and approve email permission.
-function testAlertForLastRow() {
-  alertWill_(sheet_().getLastRow());
+// Run once. Approves the permissions, makes the Drive folder, and makes the private key for Cloudflare.
+function setup() {
+  var props = PropertiesService.getScriptProperties();
+  var key = props.getProperty('GUIDE_SECRET');
+  if (!key) { key = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); props.setProperty('GUIDE_SECRET', key); }
+  var f = folder_();
+  ScriptApp.getProjectTriggers();                 // asks for the trigger permission
+  UrlFetchApp.fetch(SITE + '/api/rates', { muteHttpExceptions: true });  // asks for the outside-request permission
+  console.log('Drive folder: ' + f.getName() + ' ' + f.getUrl());
+  console.log('Copy this key into Cloudflare as the Secret GUIDE_SECRET: ' + key);
+}
+
+// Builds the guide for TEST_ROW (the "Test Will" lead), saves it to Drive and sends you the alert.
+function testGuideForRow() {
+  makeGuide_(TEST_ROW);
+  alertWill_(TEST_ROW);
+  console.log('Guide saved: ' + readRow_(TEST_ROW).guideUrl);
 }

@@ -270,7 +270,7 @@ function pPayment(L, d, n, T) {
   const mx = Math.max(...pays.map((p) => p.total));
   const cols = prices.map((P, i) => {
     const p = pays[i], hl = i === 1;
-    const seg = [["Principal and interest", p.pi, INK], ["Property tax", p.tax, RED], ["Mortgage insurance", p.mip, "#8A847C"], ["Home insurance", p.ins, "#D6D2CC"]];
+    const seg = [["Principal & interest", p.pi, INK], ["Property tax", p.tax, RED], ["Mortgage insurance", p.mip, "#8A847C"], ["Home insurance", p.ins, "#D6D2CC"]];
     return `<div style="border:${hl ? "3px solid " + RED : "1px solid #E4E0DA"};border-radius:14px;padding:16px 16px 14px;display:flex;flex-direction:column">
 <p style="margin:0;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:${MUTED};font-weight:700">Home price</p>
 <p style="margin:2px 0 0;font-family:Archivo,sans-serif;font-weight:900;font-size:24px">${money(P)}</p>
@@ -418,10 +418,10 @@ function pTodo(L, d, c, n, T) {
 }
 
 function pEat(L, d, c, n, T) {
-  const r = (c.restaurants || []).slice(0, 10), b = (c.bars || []).slice(0, 10);
+  const r = (c.restaurants || []).slice(0, 10), rn = new Set(r.map((p) => p.name)), b = (c.bars || []).filter((p) => !rn.has(p.name)).slice(0, 10);
   if (!r.length && !b.length) return "";
   const shown = new Set((c.todo || []).slice(0, 10).map((p) => p.name));
-  const parks = (c.parks || []).filter((p) => !shown.has(p.name)).slice(0, 6);
+  const parks = (c.parks || []).filter((p) => !shown.has(p.name) && !rn.has(p.name)).slice(0, 4);
   const row = (p, i) => `<li style="display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #E4E0DA"><span style="width:22px;flex:none;font-family:Archivo,sans-serif;font-weight:900;font-size:16px;color:${RED}">${i + 1}</span>
 <span style="flex:1;min-width:0"><a href="${esc(maps(clean(p.name) + " " + p.address))}" style="color:${INK};font-weight:700;font-size:14px;text-decoration:none">${esc(clean(p.name))}</a><br><span style="font-size:12px;color:${MUTED}">${esc(p.type || "")}</span></span>${stars(p.rating, p.reviews)}</li>`;
   const pk = parks.map((p) => `<a href="${esc(maps(clean(p.name) + " " + p.address))}" class="sand" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:${INK};padding:9px 12px">${icon("tree", RED, 18)}<span style="flex:1;min-width:0"><span style="display:block;font-weight:700;font-size:13px">${esc(clean(p.name))}</span><span style="display:block;font-size:12px;color:${MUTED}">${esc(p.type || "Park")}</span></span>${stars(p.rating, p.reviews)}</a>`).join("");
@@ -511,7 +511,7 @@ export async function buildGuideHtml(lead, env, ctx, origin) {
   const stTax = first && first.area && first.area.stateStats && first.area.stateStats.taxRatePct;
   data.taxPct = tax || stTax || 1.4;
   data.taxSource = tax ? `${first.city}'s typical tax bill ÷ typical home value` : stTax ? "the state's typical tax bill ÷ typical home value" : "a typical rate";
-  data.cover = first ? await coverPhoto(env, first.todo) : null;
+  data.cover = first ? await coverPhoto(env, [...(first.parks || []).slice(0, 3), ...(first.todo || [])]) : null;
   if (first && data.cover) first.photo = data.cover.url;
 
   const pages = [];
@@ -558,7 +558,7 @@ export async function handleGuide(req, env, ctx) {
   if (url.pathname === "/api/guide/sample") {
     const html = await buildGuideHtml(SAMPLE_LEAD, env, ctx, origin);
     if (url.searchParams.get("format") === "html") return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
-    const cacheKey = new Request(origin + "/cache/guide-sample-v1");
+    const cacheKey = new Request(origin + "/cache/guide-sample-v2");
     const hit = await caches.default.match(cacheKey);
     if (hit) return hit;
     if (!env.BROWSER) return Response.json({ ok: false, error: "browser_binding_missing" }, { status: 503 });
@@ -576,5 +576,7 @@ export async function handleGuide(req, env, ctx) {
   if (url.searchParams.get("format") === "html") return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
   if (!env.BROWSER) return Response.json({ ok: false, error: "browser_binding_missing" }, { status: 503 });
   const pdf = await toPdf(env, html);
-  return new Response(pdf, { headers: { "Content-Type": "application/pdf", "X-Last-Name": encodeURIComponent(lastNameOf(lead || {})) } });
+  const first = citiesFor(lead || {})[0];
+  return new Response(pdf, { headers: { "Content-Type": "application/pdf", "X-Last-Name": encodeURIComponent(lastNameOf(lead || {})),
+    "X-City": encodeURIComponent(first ? first.city : ""), "X-State": first ? first.state : "" } });
 }
