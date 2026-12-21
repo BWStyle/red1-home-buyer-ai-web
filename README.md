@@ -7,6 +7,12 @@ Buyers answer 19 quick questions and get a readiness score plus a personal next-
 - `public/` - the web app (installable on Windows and Android from the browser). `public/classic/` is the January version, kept for comparison.
 - `src/worker.js` - Cloudflare Worker that serves `public/` and relays each lead (`POST /api/lead`) to the
   **Home Buyer AI Leads** Google Sheet, and to GoHighLevel once the `GHL_WEBHOOK_URL` secret is set.
+- `public/areas.html` (served at `/areas`) and `public/reports.js` - neighborhood reports for any U.S. city: median home value, rent, commute,
+  how many homes are owned, typical year built and population, from the U.S. Census American Community Survey (facts only, fair housing safe).
+  The results screen shows a report for each area the buyer picked, including cities typed under **Other**, and links to a printable page
+  (`/areas?a=Naperville IL; Aurora IL`) that can be saved as a PDF or shared.
+- `src/area.js` - the `GET /api/area?city=&state=` lookup behind those reports (cached 30 days). Optional: add a free Census API key as a
+  Secret named `CENSUS_API_KEY` (api.census.gov/data/key_signup.html) to lift the daily request limit.
 - `public/download/Red1-HomeBuyerAI.apk` - the Android app (copy of the latest build from the private red1-home-buyer-ai repo). The site shows a "Get the Android app" button to Android visitors.
 - `wrangler.jsonc` - Cloudflare settings. Custom domain: `homebuyer.willgagnon.com`.
 

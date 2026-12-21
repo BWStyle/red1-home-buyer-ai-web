@@ -3,6 +3,9 @@
 //   1. the "Home Buyer AI Leads" Google Sheet (Apps Script web app)
 //   2. GoHighLevel, when the GHL_WEBHOOK_URL secret is set (npx wrangler secret put GHL_WEBHOOK_URL)
 // Either destination can fail without losing the other.
+// It also answers GET /api/area (neighborhood report facts from the U.S. Census; see area.js).
+
+import { handleArea } from "./area.js";
 
 const DEFAULT_SHEETS_URL =
   "https://script.google.com/macros/s/AKfycbxqxJA0LhKnE9PRRTyGi8HhXDqkGAxXRH3gkipIqLOBMLiVGjXgueyNlCVhtVA25us/exec";
@@ -11,7 +14,7 @@ const FIELDS = [
   "firstName", "lastName", "email", "phone", "preferredContact", "readinessScore", "readinessTier",
   "firstTime", "timeline", "primaryReason", "budget", "preApproval", "credit", "downPayment", "income",
   "debts", "assistance", "homeType", "bedrooms", "bathrooms", "mustHave", "workFromHome", "areas",
-  "communityType", "notes", "submittedAt", "page",
+  "communityType", "notes", "submittedAt", "page", "otherAreas", "areaReportUrl",
 ];
 
 const clean = (v, max = 1500) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
@@ -99,9 +102,10 @@ async function handleLead(req, env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === "/api/lead") return handleLead(req, env);
+    if (url.pathname === "/api/area") return handleArea(req, env, ctx);
     return env.ASSETS.fetch(req);
   },
 };

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Neighborhood Reports | Home Buyer AI, Red 1 Realty</title>
+<meta name="description" content="Free neighborhood reports for any U.S. city: home values, rent, commute and more, from Will Gagnon at Red 1 Realty.">
+<meta name="theme-color" content="#BB0000">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon-64.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<style>
+:root{--red:#BB0000;--red-d:#8f0000;--ink:#111;--muted:#5d5d5d;--line:#e4e4e4;--bg:#f6f6f6}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+header{background:#000;color:#fff;padding:14px 18px;padding-top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px}
+header img{width:40px;height:40px;border-radius:50%;background:#fff;padding:2px}
+header .t{font-weight:800;font-size:17px}
+header .s{font-size:12px;color:#ccc}
+header a{color:#fff}
+main{max-width:720px;margin:0 auto;padding:18px 16px 40px}
+.card{background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 6px 24px rgba(0,0,0,.05);padding:22px 20px;margin-bottom:14px}
+h1{font-size:26px;line-height:1.15;margin:0 0 8px}
+h1 span{color:var(--red)}
+.lead{color:var(--muted);margin:0 0 14px;line-height:1.5}
+.fine{font-size:12.5px;color:var(--muted);line-height:1.45}
+input[type=text]{width:100%;font:inherit;font-size:16px;padding:14px;border:1.5px solid var(--line);border-radius:12px}
+input:focus{outline:3px solid rgba(187,0,0,.25);border-color:var(--red)}
+.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:12px;font-weight:800;font-size:16px;padding:14px 18px;cursor:pointer;min-height:50px;text-decoration:none}
+.btn-p{background:var(--red);color:#fff}
+.btn-p:hover{background:var(--red-d)}
+.btn-g{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.row{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.row .btn{flex:1 1 160px}
+.agent{display:flex;gap:14px;align-items:center;background:#000;color:#fff;border-radius:14px;padding:16px}
+.agent a{color:#fff}
+.agent .n{font-weight:800}
+.agent .r{font-size:13px;color:#ccc}
+.hide{display:none!important}
+.print-only{display:none}
+footer{text-align:center;font-size:12px;color:var(--muted);padding:10px 16px 40px}
+@media print{
+  body{background:#fff}
+  header{background:#fff;color:#000;border-bottom:3px solid var(--red)}
+  header .s{color:#333}
+  .no-print{display:none!important}
+  .print-only{display:block}
+  .card{box-shadow:none;padding:0}
+  main{max-width:none;padding:10px 0}
+  .agent{background:#fff;color:#000;border:2px solid #000}
+  .agent .r{color:#333}
+  .agent a{color:#000}
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="/icons/mark-256.png" alt="Red 1 Realty">
+  <div><div class="t">Neighborhood Reports</div><div class="s">Will Gagnon · Red 1 Realty · 614-571-4697</div></div>
+</header>
+<main>
+  <section class="card no-print">
+    <h1>Compare the <span>cities</span> you're considering</h1>
+    <p class="lead">Type one or more cities, anywhere in the U.S., separated by commas. Add the state so we find the right one.</p>
+    <label for="cities" class="fine" style="font-weight:700;color:#111">Cities</label>
+    <input id="cities" type="text" maxlength="400" autocomplete="off" placeholder="e.g. Naperville IL, Aurora IL, Plainfield IL">
+    <div class="row">
+      <button class="btn btn-p" id="buildBtn" type="button">Build my reports</button>
+      <button class="btn btn-g hide" id="printBtn" type="button">Save as PDF</button>
+    </div>
+    <p class="fine" id="shareNote" style="margin-top:10px"></p>
+  </section>
+
+  <section class="card">
+    <p class="print-only fine" id="printDate"></p>
+    <div id="areaReports"></div>
+  </section>
+
+  <section class="card">
+    <div class="agent">
+      <img src="/icons/mark-256.png" alt="" width="52" height="52" style="border-radius:50%;background:#fff;padding:3px">
+      <div><div class="n">Will Gagnon, REALTOR®</div>
+        <div class="r">Red 1 Realty · Working Smarter For You<br><a href="tel:+16145714697">614-571-4697</a> · <a href="mailto:willgagnonrealtor@gmail.com">willgagnonrealtor@gmail.com</a></div></div>
+    </div>
+    <div class="row no-print">
+      <a class="btn btn-p" href="/">Take the free readiness check</a>
+      <a class="btn btn-g" href="sms:+16145714697">Text Will</a>
+    </div>
+  </section>
+</main>
+<footer>© Red 1 Realty · Will Gagnon, REALTOR® · Equal Housing Opportunity</footer>
+
+<script src="/reports.js"></script>
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var params = new URLSearchParams(location.search);
+var budget = params.get("budget") || "";
+
+function build(text, push){
+  var cities = HBAReports.parse(text);
+  if(!cities.length){ $("areaReports").innerHTML = '<p class="fine">Type at least one city, like Naperville IL.</p>'; return; }
+  HBAReports.render($("areaReports"), cities, {budget: budget});
+  var url = HBAReports.reportUrl(cities);
+  if(push && history.replaceState) history.replaceState(null, "", url.replace(location.origin, ""));
+  $("printBtn").classList.remove("hide");
+  $("shareNote").textContent = "This page's link opens the same reports, so you can share it.";
+  $("printDate").textContent = "Prepared " + new Date().toLocaleDateString("en-US", {year:"numeric", month:"long", day:"numeric"}) + " for you by Will Gagnon, Red 1 Realty";
+}
+
+$("buildBtn").addEventListener("click", function(){ build($("cities").value, true); });
+$("cities").addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); build($("cities").value, true); } });
+$("printBtn").addEventListener("click", function(){ window.print(); });
+
+var start = params.get("a") || "";
+if(start){ $("cities").value = start; build(start, false); }
+})();
+</script>
+</body>
+</html>

@@ -134,6 +134,12 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:18px 16px 120
     </div>
     <h2 style="font-size:18px">Your next steps</h2>
     <ol class="steps" id="rSteps"></ol>
+    <div id="areaBox" class="hide">
+      <h2 style="font-size:18px">Your neighborhood reports</h2>
+      <p class="help">Quick facts for each area you picked. Open the full page to save it as a PDF or share it.</p>
+      <div id="areaReports"></div>
+      <a id="areaPageLink" class="btn btn-g" style="width:100%;margin:0 0 16px;text-decoration:none" href="/areas">Open printable reports</a>
+    </div>
     <div class="agent">
       <img src="/icons/mark-256.png" alt="Red 1 Realty" width="52" height="52" style="border-radius:50%;background:#fff;padding:3px">
       <div><div class="n">Will Gagnon, REALTOR®</div><div class="r">Red 1 Realty · Condo Living Specialist · Working Smarter For You</div></div>
@@ -156,6 +162,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:18px 16px 120
 
 <footer>© Red 1 Realty · Will Gagnon, REALTOR® · 614-571-4697<br>Equal Housing Opportunity</footer>
 
+<script src="/reports.js"></script>
 <script>
 (function(){
 "use strict";
@@ -193,8 +200,8 @@ var Q = [
    o:["Garage","Yard","Finished basement","Home office","First-floor primary bedroom","Updated kitchen","Low maintenance","Room for pets"]},
   {sec:"Your home", id:"workFromHome", t:"Do you work from home?", type:"one", req:true, o:["Full-time","A few days a week","No"]},
 
-  {sec:"Location", id:"areas", t:"Which areas are you interested in?", h:"Pick all that apply.", type:"multi", req:true,
-   o:["Dublin","Hilliard","Worthington","Upper Arlington","Westerville","Powell / Lewis Center","Grove City","Gahanna / New Albany","Columbus city","Not sure yet"]},
+  {sec:"Location", id:"areas", t:"Which areas are you interested in?", h:"Pick all that apply. Looking outside Central Ohio? Check Other and type your cities.", type:"multi", req:true,
+   o:["Dublin","Hilliard","Worthington","Upper Arlington","Westerville","Powell / Lewis Center","Grove City","Gahanna / New Albany","Columbus city","Not sure yet","Other"]},
   {sec:"Location", id:"communityType", t:"What kind of setting do you prefer?", type:"one", req:true,
    o:["Walkable / close to downtown","Suburban neighborhood","Quiet, more space","No preference"]},
   {sec:"Location", id:"notes", t:"Anything else Will should know?", h:"Optional: questions, worries, a commute you need to keep under 20 minutes, anything.", type:"text", req:false},
@@ -235,6 +242,11 @@ function render(){
       html += '<button type="button" class="opt'+(q.type==="multi"?" multi":"")+(on?" on":"")+'" data-k="'+k+'" role="'+(q.type==="one"?"radio":"checkbox")+'" aria-checked="'+on+'"><span class="bx"></span><span>'+esc(o)+'</span></button>';
     });
     html += "</div>";
+    if(q.id==="areas"){
+      html += '<div class="field other-line" style="margin-top:12px"><label for="otherTxt">Other cities</label>'+
+        '<input id="otherTxt" type="text" maxlength="400" autocomplete="off" placeholder="e.g. Naperville IL, Aurora IL, Plainfield IL" value="'+esc(state.a.areasOther||"")+'">'+
+        '<p class="fine" style="margin:6px 0 0">Type as many cities as you like, separated by commas. Add the state so we find the right one. You\'ll get a neighborhood report for each.</p></div>';
+    }
   } else if(q.type==="text"){
     html = '<textarea id="txt" maxlength="1500" placeholder="Type here...">'+esc(state.a[q.id]||"")+'</textarea>';
   } else if(q.type==="contact"){
@@ -264,6 +276,22 @@ function render(){
     });
   });
   if(q.type==="text"){ $("txt").addEventListener("input", function(e){ state.a[q.id]=e.target.value; save(); }); }
+  if(q.id==="areas"){
+    // Typing a city checks Other for them, without redrawing (so the keyboard stays open).
+    $("otherTxt").addEventListener("input", function(e){
+      state.a.areasOther = e.target.value;
+      var arr = Array.isArray(state.a.areas) ? state.a.areas : (state.a.areas=[]);
+      if(e.target.value.trim() && arr.indexOf("Other")<0){
+        arr.push("Other");
+        var ob = b.querySelector('.opt[data-k="'+q.o.indexOf("Other")+'"]');
+        if(ob){ ob.classList.add("on"); ob.setAttribute("aria-checked","true"); }
+      }
+      $("qErr").textContent = ""; save();
+    });
+    if(Array.isArray(state.a.areas) && state.a.areas.indexOf("Other")>-1 && !(state.a.areasOther||"").trim()){
+      setTimeout(function(){ var t=$("otherTxt"); if(t && document.activeElement!==t) t.focus(); }, 50);
+    }
+  }
   if(q.type==="contact"){
     var upd = function(){
       var c = state.a.contact||{};
@@ -287,6 +315,9 @@ function valid(){
     return "";
   }
   if(!q.req) return "";
+  if(q.id==="areas" && Array.isArray(v) && v.indexOf("Other")>-1){
+    if(!window.HBAReports || !HBAReports.parse(state.a.areasOther).length) return "Type at least one city for Other, like Naperville IL.";
+  }
   if(q.type==="multi") return (Array.isArray(v)&&v.length) ? "" : "Pick at least one.";
   return v ? "" : "Please choose an answer.";
 }
@@ -336,6 +367,23 @@ function stepsFor(a){
   return s.slice(0,5);
 }
 
+/* ---------- Areas and neighborhood reports ---------- */
+function hasOther(a){ return Array.isArray(a.areas) && a.areas.indexOf("Other")>-1; }
+function areaCities(a){ return window.HBAReports ? HBAReports.fromAnswers(a.areas, a.areasOther) : []; }
+// "Dublin, Other: Naperville IL, Aurora IL" so the typed cities land in the Sheet's areas column.
+function areasText(a){
+  if(!Array.isArray(a.areas)) return "";
+  return a.areas.map(function(x){ return x==="Other" ? "Other: "+(a.areasOther||"").trim() : x; }).join(", ");
+}
+function reportLink(a){ var c = areaCities(a); return c.length ? HBAReports.reportUrl(c) : ""; }
+function showReports(){
+  var c = areaCities(state.a), box = $("areaBox");
+  box.classList.toggle("hide", !c.length);
+  if(!c.length) return;
+  HBAReports.render($("areaReports"), c, {budget: state.a.budget});
+  $("areaPageLink").href = HBAReports.reportUrl(c) + (state.a.budget ? "&budget="+encodeURIComponent(state.a.budget) : "");
+}
+
 /* ---------- Submit ---------- */
 var lastPayload = null;
 function buildPayload(r){
@@ -349,7 +397,8 @@ function buildPayload(r){
     budget:a.budget||"", preApproval:a.preApproval||"", credit:a.credit||"", downPayment:a.downPayment||"",
     income:a.income||"", debts:a.debts||"", assistance:a.assistance||"",
     homeType:j(a.homeType), bedrooms:a.bedrooms||"", bathrooms:a.bathrooms||"", mustHave:j(a.mustHave),
-    workFromHome:a.workFromHome||"", areas:j(a.areas), communityType:a.communityType||"", notes:a.notes||"",
+    workFromHome:a.workFromHome||"", areas:areasText(a), communityType:a.communityType||"", notes:a.notes||"",
+    otherAreas:hasOther(a) ? (a.areasOther||"").trim() : "", areaReportUrl:reportLink(a),
     submittedAt:new Date().toISOString(), page:location.href
   };
 }
@@ -389,6 +438,7 @@ function finish(){
   var ring = $("ring"); ring.style.setProperty("--c", r.color);
   $("rSteps").innerHTML = stepsFor(state.a).map(function(x){return "<li>"+x+"</li>";}).join("");
   show("results");
+  try{ showReports(); }catch(e){}
   var n=0, t=setInterval(function(){ n=Math.min(r.score,n+2); $("rScore").textContent=n; ring.style.setProperty("--p",n); if(n>=r.score) clearInterval(t); },16);
   lastPayload = buildPayload(r);
   send(lastPayload);

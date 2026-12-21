@@ -1,6 +1,6 @@
 // Home Buyer AI service worker: makes the app installable and loads offline.
-const CACHE = "hba-v6";
-const ASSETS = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png", "/icons/mark-256.png", "/img/red1-logo.png"];
+const CACHE = "hba-v7";
+const ASSETS = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png", "/icons/mark-256.png", "/img/red1-logo.png", "/reports.js", "/areas"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -23,10 +23,15 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(req).then((res) => {
         const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put("/index.html", copy));
+        const key = url.pathname === "/" ? "/index.html" : url.pathname;
+        if (res.ok) caches.open(CACHE).then((c) => c.put(key, copy));
         return res;
-      }).catch(() => caches.match("/index.html"))
+      }).catch(() => caches.match(url.pathname === "/" ? "/index.html" : url.pathname).then((hit) => hit || caches.match("/index.html")))
     );
+    return;
+  }
+  if (url.pathname === "/reports.js") {
+    e.respondWith(fetch(req).then((res) => { const copy = res.clone(); if (res.ok) caches.open(CACHE).then((c) => c.put(req, copy)); return res; }).catch(() => caches.match(req)));
     return;
   }
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
