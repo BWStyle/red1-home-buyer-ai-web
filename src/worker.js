@@ -6,6 +6,7 @@
 // It also answers GET /api/area (neighborhood report facts from the U.S. Census; see area.js).
 
 import { handleArea } from "./area.js";
+import { handlePlaces } from "./places.js";
 
 const DEFAULT_SHEETS_URL =
   "https://script.google.com/macros/s/AKfycbxqxJA0LhKnE9PRRTyGi8HhXDqkGAxXRH3gkipIqLOBMLiVGjXgueyNlCVhtVA25us/exec";
@@ -106,6 +107,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/api/lead") return handleLead(req, env);
     if (url.pathname === "/api/area") return handleArea(req, env, ctx);
+    if (url.pathname === "/api/places") return handlePlaces(req, env, ctx);
     return env.ASSETS.fetch(req);
   },
 };

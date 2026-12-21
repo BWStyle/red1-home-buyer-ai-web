@@ -15,6 +15,9 @@ Buyers answer 19 quick questions and get a readiness score plus a personal next-
 - `src/area.js` - the `GET /api/area?city=&state=` lookup behind those reports (cached 30 days). **Needs** a free Census API key
   (api.census.gov/data/key_signup.html) added in Cloudflare as a Secret named `CENSUS_API_KEY`. Until then each report shows
   its school, park and grocery links with a note that the numbers aren't ready.
+- `src/places.js` - `GET /api/places?city=&state=&kind=restaurants|bars|todo|parks`: the top 10 places by Google rating and
+  review count for the buyer guide (cached a week). **Needs** a key restricted to Places API (New), added in Cloudflare as a
+  Secret named `GOOGLE_PLACES_API_KEY`.
 - `public/download/Red1-HomeBuyerAI.apk` - the Android app (copy of the latest build from the private red1-home-buyer-ai repo). The site shows a "Get the Android app" button to Android visitors.
 - `apps-script/Code.gs` - the script inside the **Home Buyer AI Leads** Sheet (Extensions > Apps Script). It saves each lead,
   emails Will a new-lead alert with a preview of the buyer's report, and gives him a one-click page to send that report to the
