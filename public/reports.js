@@ -144,6 +144,19 @@ function cardBody(d, c, opts){
   return h;
 }
 
+// Card with the quick links only, for when the numbers aren't available.
+function linksOnly(c, note){
+  var where = label(c), q = encodeURIComponent(where);
+  return '<div class="area-h"><h3>'+esc(where)+'</h3></div><p class="fine">'+esc(note)+'</p>'+
+    '<div class="area-links">'+
+    '<a href="https://www.greatschools.org/search/search.page?q='+q+'" target="_blank" rel="noopener">Schools near '+esc(c.city)+'</a>'+
+    (c.state==="OH" ? '<a href="https://reportcard.education.ohio.gov/" target="_blank" rel="noopener">Ohio school report cards</a>' : '')+
+    '<a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent("parks in "+where)+'" target="_blank" rel="noopener">Parks</a>'+
+    '<a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent("grocery stores in "+where)+'" target="_blank" rel="noopener">Groceries</a>'+
+    '<a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent("libraries in "+where)+'" target="_blank" rel="noopener">Libraries</a>'+
+    '</div>';
+}
+
 function fetchArea(c){
   var u = "/api/area?city="+encodeURIComponent(c.city)+(c.state?"&state="+encodeURIComponent(c.state):"");
   return fetch(u).then(function(r){ return r.json().catch(function(){ return {ok:false,error:"data_unavailable"}; }); });
@@ -160,12 +173,15 @@ function render(el, cities, opts){
     var card = el.querySelector("#area-"+i);
     fetchArea(c).then(function(d){
       if(d && d.ok){ card.innerHTML = cardBody(d, c, opts); return; }
-      var msg = d && d.error==="not_found"
-        ? "We couldn't find “"+esc(label(c))+"”. Check the spelling, or add the state, like “Naperville IL”."
-        : "This report couldn't load just now. Try again in a minute.";
-      card.innerHTML = '<div class="area-h"><h3>'+esc(label(c))+'</h3></div><p class="fine">'+msg+'</p>';
+      if(d && d.error==="not_found"){
+        card.innerHTML = '<div class="area-h"><h3>'+esc(label(c))+'</h3></div><p class="fine">We couldn\'t find “'+esc(label(c))+'”. Check the spelling, or add the state, like “Naperville IL”.</p>';
+        return;
+      }
+      card.innerHTML = linksOnly(c, d && d.error==="setup_needed"
+        ? "Home prices, rent and commute numbers for this area are coming soon. Will can send them to you today."
+        : "Home prices, rent and commute numbers couldn't load just now. Try again in a minute.");
     }).catch(function(){
-      card.innerHTML = '<div class="area-h"><h3>'+esc(label(c))+'</h3></div><p class="fine">This report couldn\'t load just now. Check your connection and try again.</p>';
+      card.innerHTML = linksOnly(c, "Home prices, rent and commute numbers couldn't load just now. Check your connection and try again.");
     });
   });
 }
