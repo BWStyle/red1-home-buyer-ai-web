@@ -16,6 +16,10 @@ Buyers answer 19 quick questions and get a readiness score plus a personal next-
   (api.census.gov/data/key_signup.html) added in Cloudflare as a Secret named `CENSUS_API_KEY`. Until then each report shows
   its school, park and grocery links with a note that the numbers aren't ready.
 - `public/download/Red1-HomeBuyerAI.apk` - the Android app (copy of the latest build from the private red1-home-buyer-ai repo). The site shows a "Get the Android app" button to Android visitors.
+- `apps-script/Code.gs` - the script inside the **Home Buyer AI Leads** Sheet (Extensions > Apps Script). It saves each lead,
+  emails Will a new-lead alert with a preview of the buyer's report, and gives him a one-click page to send that report to the
+  buyer. Nothing reaches a buyer until Will presses Send. After pasting a new copy, update the existing web app deployment
+  (Manage deployments > edit > New version) so its URL stays the same.
 - `wrangler.jsonc` - Cloudflare settings. Custom domain: `homebuyer.willgagnon.com`.
 
 ## Deploy
