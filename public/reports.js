@@ -154,7 +154,7 @@ function render(el, cities, opts){
   if(!el) return;
   if(!cities || !cities.length){ el.innerHTML = ""; return; }
   el.innerHTML = cities.map(cardShell).join("") +
-    '<p class="fine area-src">Source: U.S. Census Bureau, American Community Survey 2019–2023 5-year estimates. '+
+    '<p class="fine area-src">Source: U.S. Census Bureau, American Community Survey 5-year estimates (latest release). '+
     'These reports share housing, price and commute facts only. Red 1 Realty follows fair housing law. Equal Housing Opportunity.</p>';
   cities.forEach(function(c, i){
     var card = el.querySelector("#area-"+i);
