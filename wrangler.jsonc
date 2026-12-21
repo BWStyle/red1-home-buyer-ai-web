@@ -2,6 +2,8 @@
   "name": "red1-home-buyer-ai-web",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "browser": { "binding": "BROWSER" },
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "workers_dev": true,
   "routes": [

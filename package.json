@@ -1,0 +1,7 @@
+{
+  "name": "red1-home-buyer-ai-web",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy" },
+  "dependencies": { "@cloudflare/puppeteer": "^1.0.0" }
+}

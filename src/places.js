@@ -66,7 +66,7 @@ export async function handlePlaces(req, env, ctx) {
   if (!city || !k) return Response.json({ ok: false, error: "Give city and kind (restaurants, bars, todo, parks)." }, { status: 400 });
   if (!env.GOOGLE_PLACES_API_KEY) return Response.json({ ok: false, error: "setup_needed", detail: "Add GOOGLE_PLACES_API_KEY in Cloudflare." }, { status: 503 });
 
-  const cacheKey = new Request(`https://cache.local/places-v3/${encodeURIComponent(kind)}/${encodeURIComponent(city.toLowerCase())}/${encodeURIComponent(state.toLowerCase())}`);
+  const cacheKey = new Request(`https://cache.local/places-v4/${encodeURIComponent(kind)}/${encodeURIComponent(city.toLowerCase())}/${encodeURIComponent(state.toLowerCase())}`);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
@@ -76,7 +76,7 @@ export async function handlePlaces(req, env, ctx) {
   try {
     area = await cityArea(env, where);
     if (!area) return Response.json({ ok: false, error: "city_not_found", city, state }, { status: 404 });
-    const fields = "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.googleMapsUri,places.primaryType,places.primaryTypeDisplayName,places.businessStatus,places.location";
+    const fields = "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.googleMapsUri,places.primaryType,places.primaryTypeDisplayName,places.businessStatus,places.location,places.photos";
     const lists = await Promise.all(
       k.q.map((q) => search(env, { textQuery: `${q} ${where}`, pageSize: 20, languageCode: "en", locationRestriction: { rectangle: area.rect } }, fields))
     );
@@ -105,6 +105,8 @@ export async function handlePlaces(req, env, ctx) {
         type: p.primaryTypeDisplayName?.text || "",
         parkish: PARKISH.test(p.primaryType || ""),
         mapsUrl: p.googleMapsUri || "",
+        // First photo, for the guide's cover; Google requires showing the author's name with it.
+        photo: p.photos && p.photos[0] ? { name: p.photos[0].name, author: (p.photos[0].authorAttributions || [])[0]?.displayName || "" } : null,
         score: (s * n + PRIOR * PRIOR_N) / (n + PRIOR_N),
       };
     })
