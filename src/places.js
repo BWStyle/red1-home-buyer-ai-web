@@ -11,10 +11,12 @@
 const KINDS = {
   restaurants: { q: ["best restaurants in"], min: 50 },
   bars: { q: ["best bars and pubs in"], min: 30 },
-  todo: { q: ["top things to do in", "tourist attractions in", "museums and family fun in", "parks and trails in"], min: 30, skipFood: true },
+  todo: { q: ["top things to do in", "tourist attractions in", "museums and family fun in", "parks and trails in"], min: 30, onlyFun: true, maxParks: 4 },
   parks: { q: ["parks and recreation in", "nature preserves and trails in"], min: 20 },
 };
-const FOOD = /restaurant|bar|cafe|coffee|bakery|food|meal|pub|brewery|winery|liquor|lodging|hotel|motel|store|gas_station|grocery|supermarket/;
+// Kinds of place that count as a "thing to do" (Google primaryType).
+const FUN = /tourist_attraction|museum|park|hiking_area|nature_preserve|garden|zoo|aquarium|art_gallery|historical|monument|amusement|bowling|skating|sports_activity|sports_complex|golf|movie_theater|performing_arts|concert_hall|cultural|planetarium|water_park|marina|beach|visitor_center|observation_deck|wildlife|farm|winery_tour|escape_room|climbing|trampoline|go_karting|miniature_golf|arcade|ski|event_venue|library/;
+const PARKISH = /park|hiking_area|nature_preserve|garden/;
 const WEEK = 7 * 86400;
 const PRIOR = 4.0; // assumed average rating
 const PRIOR_N = 50; // weight of the prior, in reviews
@@ -64,7 +66,7 @@ export async function handlePlaces(req, env, ctx) {
   if (!city || !k) return Response.json({ ok: false, error: "Give city and kind (restaurants, bars, todo, parks)." }, { status: 400 });
   if (!env.GOOGLE_PLACES_API_KEY) return Response.json({ ok: false, error: "setup_needed", detail: "Add GOOGLE_PLACES_API_KEY in Cloudflare." }, { status: 503 });
 
-  const cacheKey = new Request(`https://cache.local/places-v2/${encodeURIComponent(kind)}/${encodeURIComponent(city.toLowerCase())}/${encodeURIComponent(state.toLowerCase())}`);
+  const cacheKey = new Request(`https://cache.local/places-v3/${encodeURIComponent(kind)}/${encodeURIComponent(city.toLowerCase())}/${encodeURIComponent(state.toLowerCase())}`);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
@@ -89,7 +91,7 @@ export async function handlePlaces(req, env, ctx) {
     .filter((p) => p.id && !seen.has(p.id) && seen.add(p.id))
     .filter((p) => p.businessStatus !== "CLOSED_PERMANENTLY" && p.businessStatus !== "CLOSED_TEMPORARILY")
     .filter((p) => (p.userRatingCount || 0) >= k.min && p.rating)
-    .filter((p) => !k.skipFood || !FOOD.test(p.primaryType || ""))
+    .filter((p) => !k.onlyFun || FUN.test(p.primaryType || "") && !/amusement_park_ride|garden_center/.test(p.primaryType || ""))
     .map((p) => {
       const n = p.userRatingCount, s = p.rating;
       const dist = p.location ? miles(area.center, p.location) : 0;
@@ -101,14 +103,20 @@ export async function handlePlaces(req, env, ctx) {
         rating: s,
         reviews: n,
         type: p.primaryTypeDisplayName?.text || "",
+        parkish: PARKISH.test(p.primaryType || ""),
         mapsUrl: p.googleMapsUri || "",
         score: (s * n + PRIOR * PRIOR_N) / (n + PRIOR_N),
       };
     })
     .filter((p) => p.miles <= MAX_MILES)
     .sort((a, b) => b.inCity - a.inCity || b.score - a.score)
+    .filter((p, _i, all) => {
+      // Keep variety: at most maxParks parks in a "things to do" list.
+      if (!k.maxParks || !p.parkish) return true;
+      return all.filter((q) => q.parkish).indexOf(p) < k.maxParks;
+    })
     .slice(0, 10)
-    .map(({ score, ...rest }) => rest);
+    .map(({ score, parkish, ...rest }) => rest);
 
   const res = Response.json(
     { ok: true, city, state, kind, places, maxMiles: MAX_MILES, source: "Google Maps ratings and review counts", fetchedAt: new Date().toISOString() },
