@@ -173,12 +173,14 @@ async function lookup(city, stAbbr, env, ctx, origin) {
   }
   if (!geo) return { ok: false, error: "not_found", city, state: stAbbr };
 
-  const [prof, detail, stateProf] = await Promise.all([
+  const [prof, detail, stateProf, stateDetail] = await Promise.all([
     census(`/profile?get=NAME,DP05_0001E,DP04_0001E,DP04_0046PE,DP04_0089E,DP04_0134E,DP03_0025E&${geo.forClause}`, env),
-    census(`?get=B25035_001E&${geo.forClause}`, env).catch(() => []),
+    census(`?get=B25035_001E,B25103_001E&${geo.forClause}`, env).catch(() => []),
     census(`/profile?get=NAME,DP04_0089E,DP04_0134E,DP03_0025E&for=state:${geo.st}`, env).catch(() => []),
+    census(`?get=B25103_001E&for=state:${geo.st}`, env).catch(() => []),
   ]);
-  const p = prof[0] || {}, d = detail[0] || {}, s = stateProf[0] || {};
+  const p = prof[0] || {}, d = detail[0] || {}, s = stateProf[0] || {}, sd = stateDetail[0] || {};
+  const taxRate = (t, v) => (t > 0 && v > 0 ? Math.round((t / v) * 10000) / 100 : null);
   const abbr = FIPS_TO_ABBR[geo.st] || "";
   return {
     ok: true,
@@ -196,11 +198,17 @@ async function lookup(city, stAbbr, env, ctx, origin) {
       medianRent: num(p.DP04_0134E),
       commuteMinutes: num(p.DP03_0025E),
       medianYearBuilt: num(d.B25035_001E),
+      // Median yearly property tax paid by owners, and that as a share of the median home value:
+      // a rough effective tax rate for payment estimates.
+      medianRealEstateTaxes: num(d.B25103_001E),
+      taxRatePct: taxRate(num(d.B25103_001E), num(p.DP04_0089E)),
     },
     stateStats: {
       medianHomeValue: num(s.DP04_0089E),
       medianRent: num(s.DP04_0134E),
       commuteMinutes: num(s.DP03_0025E),
+      medianRealEstateTaxes: num(sd.B25103_001E),
+      taxRatePct: taxRate(num(sd.B25103_001E), num(s.DP04_0089E)),
     },
     alsoMatched: others.map((o) => o.name),
     source: ACS_LABEL,
@@ -215,7 +223,7 @@ export async function handleArea(req, env, ctx) {
   if (!city) return Response.json({ ok: false, error: "no_city" }, { status: 400 });
   if (!env.CENSUS_API_KEY) return Response.json({ ok: false, error: "setup_needed" }, { status: 503 });
   try {
-    const data = await cachedJson(ctx, url.origin, `area-v3-${encodeURIComponent(norm(city))}-${st}`, 30 * DAY, async () => {
+    const data = await cachedJson(ctx, url.origin, `area-v4-${encodeURIComponent(norm(city))}-${st}`, 30 * DAY, async () => {
       const r = await lookup(city, st, env, ctx, url.origin);
       return r.ok ? r : null; // don't cache misses
     });
