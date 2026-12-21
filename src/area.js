@@ -53,7 +53,7 @@ function shortName(full) {
   // "Dublin city, Ohio" -> "Dublin"; "Cherry Hill township, Camden County, New Jersey" -> "Cherry Hill"
   let n = String(full).split(",")[0].trim();
   n = n.replace(/\s*\(balance\)\s*$/i, "");
-  for (let i = 0; i < 2; i++) n = n.replace(TYPE_RE, "");
+  n = n.replace(TYPE_RE, ""); // once only: "Grove City city" -> "Grove City"
   return n.trim();
 }
 
@@ -215,7 +215,7 @@ export async function handleArea(req, env, ctx) {
   if (!city) return Response.json({ ok: false, error: "no_city" }, { status: 400 });
   if (!env.CENSUS_API_KEY) return Response.json({ ok: false, error: "setup_needed" }, { status: 503 });
   try {
-    const data = await cachedJson(ctx, url.origin, `area-v2-${encodeURIComponent(norm(city))}-${st}`, 30 * DAY, async () => {
+    const data = await cachedJson(ctx, url.origin, `area-v3-${encodeURIComponent(norm(city))}-${st}`, 30 * DAY, async () => {
       const r = await lookup(city, st, env, ctx, url.origin);
       return r.ok ? r : null; // don't cache misses
     });
